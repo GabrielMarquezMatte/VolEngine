@@ -31,3 +31,11 @@ def cancel_cases(ctx: ve.Context, fit: ve.Fit, dcc_fit: ve.DccFit, spec: ve.DccS
     assert_type(ctx.standard_errors(dcc_fit, [fit, fit], cancel=c), ve.DccFit)
     assert_type(ctx.simulate(fit, horizon=5, paths=10, seed=1, cancel=c), ve.Simulation)
     assert_type(ctx.simulate(dcc_fit, horizon=5, paths=10, seed=1, cancel=c), ve.DccSimulation)
+
+
+def options_cases(contracts: ve.options.Contracts, inputs: ve.options.KernelInputs) -> None:
+    assert_type(ve.options.price(contracts, 0.2), NDArray[np.float64])
+    assert_type(ve.options.greeks(contracts, 0.2, dt=1 / 252, dtau=1 / 365).theta, NDArray[np.float64])
+    assert_type(ve.options.implied_vol(contracts, 1.0).reason, NDArray[np.int32])
+    assert_type(ve.options.fit_surface(inputs), ve.options.Surface)
+    assert_type(ve.options.admit(ve.options.Quotes(0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.1, 0.2, 0.1))[0], NDArray[np.bool_])

@@ -1,6 +1,6 @@
 """VolEngine: GARCH estimation over the VolEngine C API."""
 
-from . import cov, risk
+from . import cov, options, risk
 from .api import (
     Cancel,
     Cancelled,
@@ -40,5 +40,6 @@ __all__ = [
     "Spec",
     "VolEngineError",
     "cov",
+    "options",
     "risk",
 ]
