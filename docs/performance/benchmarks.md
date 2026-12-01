@@ -611,6 +611,28 @@ from commit `ccb2651` (the DCC row: binding at commit `613be8d`, same library bu
 The binding is inside one standard deviation of the direct calls in every case: what it adds (records, enums, copies of
 the results) is noise next to the fit.
 
+## Options (plan opções A)
+
+`tests/benchmarks/options_benchmarks.cpp`, preset `gcc-bench`, 5 repetitions, medians; AMD Ryzen 7 5700X (8 cores,
+16 threads), Windows 10 22H2, GCC 15 (MinGW ucrt64), one thread, from commit `fe745f2` plus the benchmark file.
+
+- `BM_OptionPrice`, `BM_OptionGreeks`: 1000 contracts on S = 30 (K from 0.6 to 1.6 S, t from a week to two years,
+  tau = 1.45 t, r = 0.1375, vol 0.1 to 1.0, seed 20261201) per iteration.
+- `BM_ImpliedVol`: the same 1000 contracts at their premiums, one in five replaced by a refusal (below the floor or
+  over the ceiling).
+- `BM_SurfaceSession`: one session of 100 options (6 expiries from 20 to 365 days, mids in cents on the smile
+  0.3 + 0.2 ln(K/F)^2): invert every mid, admit, fit the kernel on the default grid.
+
+| Benchmark | Median per iteration | Per option |
+| --- | --- | --- |
+| `BM_OptionPrice` | 50.8 us (sd 0.3) | 51 ns |
+| `BM_OptionGreeks` | 71.8 us (sd 0.3) | 72 ns |
+| `BM_ImpliedVol` | 598 us (sd 9) | 0.60 us |
+| `BM_SurfaceSession` | 105 us (sd 8) | 1.05 us |
+
+At these rates DataPanel's initial load (267 thousand sessions, about 27 million inversions) costs about 28 s of one
+core in the library (267k x 105 us), and a night's tens of thousands of options well under a second.
+
 ## Audit of 2026-11-26: measured and dropped
 
 Two ideas of a read-only performance audit, each measured with the `gcc-bench` build of the code before

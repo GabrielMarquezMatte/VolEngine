@@ -299,7 +299,7 @@ if(VE_BUILD_BENCHMARKS)
         SYSTEM)
     FetchContent_MakeAvailable(benchmark)
 
-    add_executable(volengine_benchmarks tests/benchmarks/fit_benchmarks.cpp)
+    add_executable(volengine_benchmarks tests/benchmarks/fit_benchmarks.cpp tests/benchmarks/options_benchmarks.cpp)
     target_include_directories(volengine_benchmarks PRIVATE tests/unit tests/benchmarks)
     target_link_libraries(volengine_benchmarks PRIVATE volengine_core volengine benchmark::benchmark)
     target_compile_options(volengine_benchmarks PRIVATE ${VE_WARNING_FLAGS} ${VE_FLOAT_FLAGS})
