@@ -160,4 +160,40 @@ void BM_SurfaceSession(benchmark::State& state)
 }
 BENCHMARK(BM_SurfaceSession);
 
+// The kernel alone, on the admitted inputs of BM_SurfaceSession's session.
+void BM_SurfaceKernel(benchmark::State& state)
+{
+    const SessionQuotes quotes = session();
+    const ve::options::AdmissionRules rules;
+    std::vector<double> days, call_delta, vol, vega;
+    std::vector<std::int64_t> expiry;
+    for (std::size_t i = 0; i < quotes.contracts.size(); ++i)
+    {
+        const Contract& contract = quotes.contracts[i];
+        const auto solved = ve::options::implied_vol(contract, quotes.premiums[i], rules.bracket);
+        const ve::options::Quote quote{.side = contract.side, .strike = contract.strike,
+                                       .forward = ve::options::forward(contract), .t = contract.t,
+                                       .days = quotes.days[i], .mid = quotes.premiums[i],
+                                       .spread = 0.05 * quotes.premiums[i], .vol = solved.vol,
+                                       .vega = solved.vega_unit};
+        if (const auto delta = ve::options::admit(quote, rules))
+        {
+            days.push_back(quotes.days[i]);
+            call_delta.push_back(*delta);
+            vol.push_back(solved.vol);
+            vega.push_back(solved.vega_unit);
+            expiry.push_back(static_cast<std::int64_t>(quotes.days[i]));
+        }
+    }
+    const ve::options::KernelColumns columns{.days = days, .call_delta = call_delta, .vol = vol, .vega = vega,
+                                             .expiry = expiry};
+    const ve::options::KernelSettings settings;
+    for (auto _ : state)
+    {
+        benchmark::DoNotOptimize(ve::options::fit_surface(columns, settings));
+    }
+    state.counters["inputs"] = static_cast<double>(days.size());
+}
+BENCHMARK(BM_SurfaceKernel);
+
 }
