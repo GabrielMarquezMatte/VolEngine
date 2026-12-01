@@ -339,3 +339,43 @@ internal sealed class CancelHandle : SafeHandleZeroOrMinusOneIsInvalid
         return true;
     }
 }
+
+internal sealed class SurfaceOptionsHandle : SafeHandleZeroOrMinusOneIsInvalid
+{
+    public SurfaceOptionsHandle()
+        : base(true)
+    {
+    }
+
+    internal SurfaceOptionsHandle(nint pointer)
+        : this()
+    {
+        SetHandle(pointer);
+    }
+
+    protected override bool ReleaseHandle()
+    {
+        NativeMethods.ve_surface_options_free(handle);
+        return true;
+    }
+}
+
+internal sealed class SurfaceHandle : SafeHandleZeroOrMinusOneIsInvalid
+{
+    public SurfaceHandle()
+        : base(true)
+    {
+    }
+
+    internal SurfaceHandle(nint pointer)
+        : this()
+    {
+        SetHandle(pointer);
+    }
+
+    protected override bool ReleaseHandle()
+    {
+        NativeMethods.ve_surface_free(handle);
+        return true;
+    }
+}

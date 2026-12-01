@@ -16,6 +16,7 @@ internal static partial class ContractCheck
         ["size_t"] = typeof(nuint),
         ["ptrdiff_t"] = typeof(nint),
         ["uint64_t"] = typeof(ulong),
+        ["int64_t"] = typeof(long),
         ["double"] = typeof(double),
     };
 
@@ -45,6 +46,9 @@ internal static partial class ContractCheck
         ("VE_CRITERION_", typeof(Criterion)),
         ("VE_IC_", typeof(CriterionScale)),
         ("VE_RETURNS_", typeof(ReturnKind)),
+        ("VE_OPTION_", typeof(OptionSide)),
+        ("VE_IV_", typeof(ImpliedVolReason)),
+        ("VE_GREEK_", typeof(Greek)),
     ];
 
     // The batch fits write one handle per job into a caller array; every other ve_x** is one created handle.

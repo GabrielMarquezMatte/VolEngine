@@ -12,7 +12,7 @@ The wrapper links the native library of a release, which CMake downloads for the
 include(FetchContent)
 FetchContent_Declare(volengine
     GIT_REPOSITORY https://github.com/GabrielMarquezMatte/VolEngine
-    GIT_TAG v1.3.1
+    GIT_TAG v1.4.0
     SOURCE_SUBDIR cpp)
 FetchContent_MakeAvailable(volengine)
 
@@ -137,6 +137,32 @@ const auto ten_day = ve::risk::empirical(at_k, weights, ve::risk::ReturnKind::lo
 // One day ahead with the fit's own Student-t (`shape` read from its estimates).
 const auto one_day = ve::risk::parametric({.dist = ve::Dist::student, .shape = shape}, mean, sigma, 0.99).value();
 std::printf("VaR %.4f, ES %.4f\n", ten_day.var, ten_day.es);
+```
+
+## Options and volatility surface
+
+`ve::options` prices European options on Black-76 with two clocks: `t` runs the vol and `tau` the discount, both in
+years and both your convention (no calendar is assumed). `price`, `greeks` (theta over the step `dt` of t and `dtau` of
+tau that you pass) and `implied_vol` take a `Contracts` of equal-length spans and make one call for the batch;
+`implied_vol` gives the vol, its vega per unit of vol and an `IvReason` per premium, NaN where there is no vol. The
+surface of a session is `admit` (the quotes that enter it, with their call delta on the forward) and then
+`fit_surface` (the IvyDB kernel on ln(calendar days) by call delta: 8 tenors by 17 deltas by default, NaN where coverage
+is short, with each tenor's atm, rr25 and bf25). `SurfaceOptions` changes the admission limits, the grid and the
+bandwidths. The calls are pure, so sessions can be fitted on separate threads. Form the mid and the spread from the
+quoted decimals or ticks: an `ask - bid` in `double` can land just over the spread limit.
+
+```cpp
+// side, spot, strike, t, tau and rate: one value per option (std::vector or any contiguous range).
+const ve::options::Contracts chain{.side = side, .spot = spot, .strike = strike, .t = t, .tau = tau, .rate = rate};
+const auto solved = ve::options::implied_vol(chain, mid).value();
+const auto admission = ve::options::admit({.side = side, .strike = strike, .forward = forward, .t = t,
+                                           .days = days, .mid = mid, .spread = spread, .vol = solved.vol,
+                                           .vega = solved.vega_unit}).value();
+// Keep the admitted entries (days, call_delta, vol, vega, an id per expiry) and fit the session.
+const auto surface = ve::options::fit_surface({.days = kept_days, .call_delta = kept_delta, .vol = kept_vol,
+                                               .vega = kept_vega, .expiry = kept_expiry}).value();
+std::printf("30-day atm %.4f
+", surface.atm[0]);
 ```
 
 ## DCC

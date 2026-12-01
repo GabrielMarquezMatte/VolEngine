@@ -32,7 +32,7 @@ FetchContent:
 include(FetchContent)
 FetchContent_Declare(volengine
     GIT_REPOSITORY https://github.com/GabrielMarquezMatte/VolEngine
-    GIT_TAG v1.3.1
+    GIT_TAG v1.4.0
     SOURCE_SUBDIR cpp)
 FetchContent_MakeAvailable(volengine)
 

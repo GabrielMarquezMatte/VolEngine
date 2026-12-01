@@ -611,6 +611,58 @@ from commit `ccb2651` (the DCC row: binding at commit `613be8d`, same library bu
 The binding is inside one standard deviation of the direct calls in every case: what it adds (records, enums, copies of
 the results) is noise next to the fit.
 
+## Options (plan opções A)
+
+`tests/benchmarks/options_benchmarks.cpp`, preset `gcc-bench`, 5 repetitions, medians; AMD Ryzen 7 5700X (8 cores,
+16 threads), Windows 10 22H2, GCC 15 (MinGW ucrt64), one thread, from commit `fe745f2` plus the benchmark file.
+
+- `BM_OptionPrice`, `BM_OptionGreeks`: 1000 contracts on S = 30 (K from 0.6 to 1.6 S, t from a week to two years,
+  tau = 1.45 t, r = 0.1375, vol 0.1 to 1.0, seed 20261201) per iteration.
+- `BM_ImpliedVol`: the same 1000 contracts at their premiums, one in five replaced by a refusal (below the floor or
+  over the ceiling).
+- `BM_SurfaceSession`: one session of 100 options (6 expiries from 20 to 365 days, mids in cents on the smile
+  0.3 + 0.2 ln(K/F)^2): invert every mid, admit, fit the kernel on the default grid.
+
+| Benchmark | Median per iteration | Per option |
+| --- | --- | --- |
+| `BM_OptionPrice` | 50.8 us (sd 0.3) | 51 ns |
+| `BM_OptionGreeks` | 71.8 us (sd 0.3) | 72 ns |
+| `BM_ImpliedVol` | 598 us (sd 9) | 0.60 us |
+| `BM_SurfaceSession` | 105 us (sd 8) | 1.05 us |
+
+At these rates DataPanel's initial load (267 thousand sessions, about 27 million inversions) costs about 28 s of one
+core in the library (267k x 105 us), and a night's tens of thousands of options well under a second.
+
+End-of-plan audit (same machine and session, commit `4a72ac8`): `BM_SurfaceSession` 95.9 us, of which the kernel
+alone (`BM_SurfaceKernel`, the 84 admitted inputs) is 23.3 us (24%) and the inversions and admissions the other 76%.
+In the inversion, each Newton step prices the contract and then takes its vega, and both recompute exp(-r tau),
+ln(F/K) and sqrt(t), which do not depend on vol. A throwaway spike that computes them once per inversion and the
+premium and vega from one d1 kept every parity case bit-identical and moved `BM_ImpliedVol` from 586 to 463 us
+(-21%) and `BM_SurfaceSession` from 96 to 79 us (-17%). The author accepted it: `vol_free_terms` and `price_and_vega` now serve Newton, and an A/B in one session gave `BM_ImpliedVol` 588 -> 443 us (-25%) with `BM_OptionPrice` (50.7 -> 51.5 us) and `BM_OptionGreeks` (72.4 -> 71.4 us) within noise. The kernel's
+cost is its 25 exponentials per input (17 deltas and 8 tenors); about 6 s over the 267 thousand sessions, left as is.
+
+## Options through the bindings (plan opções B)
+
+One session of 100 options (6 expiries, mids in cents on the smile 0.3 + 0.2 ln(K/F)^2) through the whole pipeline of
+the guides: implied vols, admission, kernel. Best of 3 over 2000 sessions (8000 for the processes), AMD Ryzen 7 5700X
+(8 cores, 16 threads), Windows 10 22H2, library from commit `0339a7b` (MinGW, `gcc-release`), Python 3.14 with
+NumPy 2.5, .NET 10 (RyuJIT x86-64-v3). The library alone does it in 82 us (`BM_SurfaceSession`).
+
+| Binding | Serial (us/session) | Parallel (us/session) | 267 thousand sessions |
+| --- | --- | --- | --- |
+| C# | 94 | 13 (`Parallel.For`) | 25 s serial, 3.5 s parallel |
+| Python | 246 | 359 (`ThreadPoolExecutor(8)`), 106 (`ProcessPoolExecutor(8)`) | 66 s serial, 28 s with 8 processes |
+
+C# adds about 12 us per session to the library. Python added about 160 us, measured piece by piece (timeit, no
+profiler): no single call dominates, each numpy or ctypes operation costs about 1 us and a session made some 150 of
+them. Three of them were waste, now fixed: the native options handle was built and freed twice per session (admit and
+fit, 10.6 us each; now built once per `SurfaceOptions` and shared, which the C API allows, with one default instance),
+every view was copied twice (`np.ctypeslib.as_array` then `astype`, 4.4 us each over nine views; now
+`ctypes.string_at` into a `bytearray` read by `np.frombuffer`, writable), and the columns went through `np.broadcast_arrays` even when they
+already shared one length. `fit_surface` of an empty session went from 68 to 37 us and a whole session from 246 to
+188 us (50 s for the 267 thousand). The rest holds the GIL, so threads stay slower than one thread (269 us/session with
+8): the guide does not recommend them. The Python column is before the fixes.
+
 ## Audit of 2026-11-26: measured and dropped
 
 Two ideas of a read-only performance audit, each measured with the `gcc-bench` build of the code before

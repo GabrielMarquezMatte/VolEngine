@@ -231,3 +231,39 @@ define VE_RETURNS_LOG 0
 define VE_RETURNS_SIMPLE 1
 function ve_status ve_risk_empirical(const ve_panel*, const double*, int32_t, double, double*, double*)
 function ve_status ve_risk_parametric(int32_t, double, double, double, double, double, double, double*, double*)
+define VE_OPTION_CALL 0
+define VE_OPTION_PUT 1
+function ve_status ve_option_price(size_t, const int32_t*, const double*, const double*, const double*, const double*, const double*, const double*, double*)
+define VE_GREEK_DELTA 0
+define VE_GREEK_GAMMA 1
+define VE_GREEK_VEGA 2
+define VE_GREEK_VEGA_UNIT 3
+define VE_GREEK_THETA 4
+define VE_GREEK_RHO 5
+function ve_status ve_option_greeks(size_t, const int32_t*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, double*)
+define VE_IV_OK 0
+define VE_IV_EXPIRED 1
+define VE_IV_BELOW_INTRINSIC 2
+define VE_IV_ABOVE_BOUND 3
+define VE_IV_NO_CONVERGENCE 4
+function ve_status ve_option_implied_vol(size_t, const int32_t*, const double*, const double*, const double*, const double*, const double*, const double*, double, double, double*, double*, int32_t*)
+typedef struct ve_surface_options ve_surface_options
+typedef struct ve_surface ve_surface
+function ve_status ve_surface_options_create(ve_surface_options**)
+function ve_status ve_surface_options_set_admission(ve_surface_options*, double, double, double)
+function ve_status ve_surface_options_set_vol_bracket(ve_surface_options*, double, double)
+function ve_status ve_surface_options_set_grid(ve_surface_options*, const double*, size_t, const double*, size_t)
+function ve_status ve_surface_options_set_kernel(ve_surface_options*, double, double, double)
+function void ve_surface_options_free(ve_surface_options*)
+function ve_status ve_surface_admit(const ve_surface_options*, size_t, const int32_t*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, const double*, int32_t*, double*)
+function ve_status ve_surface_fit(const ve_surface_options*, size_t, const double*, const double*, const double*, const double*, const int64_t*, ve_surface**)
+function ve_status ve_surface_vol(const ve_surface*, const double**, size_t*)
+function ve_status ve_surface_coverage(const ve_surface*, const double**, size_t*)
+function ve_status ve_surface_option_counts(const ve_surface*, const size_t**, size_t*)
+function ve_status ve_surface_expiry_counts(const ve_surface*, const size_t**, size_t*)
+function ve_status ve_surface_atm(const ve_surface*, const double**, size_t*)
+function ve_status ve_surface_rr25(const ve_surface*, const double**, size_t*)
+function ve_status ve_surface_bf25(const ve_surface*, const double**, size_t*)
+function ve_status ve_surface_tenor_days(const ve_surface*, const double**, size_t*)
+function ve_status ve_surface_deltas(const ve_surface*, const double**, size_t*)
+function void ve_surface_free(ve_surface*)

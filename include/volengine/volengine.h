@@ -631,6 +631,103 @@ VE_API ve_status ve_risk_empirical(const ve_panel* returns, const double* weight
 VE_API ve_status ve_risk_parametric(int32_t dist, double skew, double shape, double ghlambda, double mean, double sigma,
                                     double confidence, double* var, double* es);
 
+/* ---- European options (ve_option_*) ----
+   Black-76 on the forward F = S / D, D = exp(-rate tau): call = D [F N(d1) - K N(d2)], put = D [K N(-d2) - F N(-d1)],
+   d1 = [ln(F/K) + vol^2 t / 2] / (vol sqrt(t)), d2 = d1 - vol sqrt(t). Two clocks, both in years and both the
+   caller's: t runs the vol, tau the discount (no calendar convention is assumed). rate is the continuous zero rate to
+   expiry. Each function takes n options as columns of n values (side VE_OPTION_*, spot, strike, t, tau, rate); spot
+   and strike finite and > 0, t and rate finite, tau finite and >= 0. n = 0 is valid and writes nothing (the pointers
+   may then be NULL). Any invalid input fails the whole call with VE_INVALID_ARGUMENT, ve_last_error naming the first
+   bad option ("option 12: ..."), and writes no output. Since 1.4.0. */
+#define VE_OPTION_CALL 0
+#define VE_OPTION_PUT 1
+/* Premiums into out[n], vol finite and > 0. At t <= 0, the limit D max(F - K, 0) or D max(K - F, 0). */
+VE_API ve_status ve_option_price(size_t n, const int32_t* side, const double* spot, const double* strike,
+                                 const double* t, const double* tau, const double* rate, const double* vol,
+                                 double* out);
+/* The greeks with S as the state variable, into out[6 n], greek-major: out[VE_GREEK_x * n + i]. Delta and gamma per
+   unit of S; vega and rho per percentage point (vega_unit per unit of vol); theta over the step dt of t and dtau of
+   tau (finite, >= 0): -(dV/dt) dt - (dV/dtau) dtau. Needs t > 0. */
+#define VE_GREEK_DELTA 0
+#define VE_GREEK_GAMMA 1
+#define VE_GREEK_VEGA 2
+#define VE_GREEK_VEGA_UNIT 3
+#define VE_GREEK_THETA 4
+#define VE_GREEK_RHO 5
+VE_API ve_status ve_option_greeks(size_t n, const int32_t* side, const double* spot, const double* strike,
+                                  const double* t, const double* tau, const double* rate, const double* vol,
+                                  const double* dt, const double* dtau, double* out);
+/* The vol in [low, high] (0 < low < high, finite; 0.001 and 5 are the usual bracket) whose premium is premium[i]
+   (finite), with its vega_unit, or NaN in both and the reason: EXPIRED at t <= 0; BELOW_INTRINSIC under the floor
+   D max(+-(F - K), 0) less 1e-12; ABOVE_BOUND at or over the ceiling (S for a call, D K for a put); NO_CONVERGENCE
+   when the time value is under 1e-9 max(S, D K), the premium is outside the premiums at low and high, or neither
+   Newton nor Brent closes. */
+#define VE_IV_OK 0
+#define VE_IV_EXPIRED 1
+#define VE_IV_BELOW_INTRINSIC 2
+#define VE_IV_ABOVE_BOUND 3
+#define VE_IV_NO_CONVERGENCE 4
+VE_API ve_status ve_option_implied_vol(size_t n, const int32_t* side, const double* spot, const double* strike,
+                                       const double* t, const double* tau, const double* rate, const double* premium,
+                                       double low, double high, double* vol, double* vega_unit, int32_t* reason);
+
+/* ---- Volatility surface (ve_surface_*) ----
+   The surface of one session by a Gaussian kernel (OptionMetrics IvyDB) on x = ln(calendar days to expiry) and
+   y = the call delta on the forward N(d1). At a grid point each input weighs exp(-(x - x0)^2 / (2 hT)) *
+   exp(-(y - y0)^2 / (2 hD)), hT and hD being variances; the point's vol is sum(vega w vol) / sum(vega w) and its
+   coverage sum(w). admit and fit only read their options, so one options handle may serve concurrent calls as long
+   as no setter runs on it at the same time; each call is single-threaded and pure, so the caller can fit sessions
+   in parallel.
+   Since 1.4.0. */
+typedef struct ve_surface_options ve_surface_options;
+typedef struct ve_surface ve_surface;
+/* Defaults: admission min_premium 0.01, max_relative_spread 0.5, min_days 7; vol bracket [0.001, 5]; tenors
+   {30, 60, 91, 122, 152, 182, 273, 365} days; deltas 0.10 to 0.90 by 0.05; tenor bandwidth 0.1, delta bandwidth
+   0.01, min coverage 0.5. A setter that refuses its values leaves the handle as it was. */
+VE_API ve_status ve_surface_options_create(ve_surface_options** out);
+/* Finite and >= 0. */
+VE_API ve_status ve_surface_options_set_admission(ve_surface_options* o, double min_premium,
+                                                  double max_relative_spread, double min_days);
+/* 0 < low < high, finite: the vols the admission accepts. */
+VE_API ve_status ve_surface_options_set_vol_bracket(ve_surface_options* o, double low, double high);
+/* At least one tenor (days, finite and > 0) and one delta (in [0, 1]); the arrays are copied. */
+VE_API ve_status ve_surface_options_set_grid(ve_surface_options* o, const double* tenor_days, size_t tenors,
+                                             const double* deltas, size_t delta_count);
+/* Bandwidths finite and > 0 (variances), min_coverage finite and >= 0. */
+VE_API ve_status ve_surface_options_set_kernel(ve_surface_options* o, double tenor_bandwidth, double delta_bandwidth,
+                                               double min_coverage);
+VE_API void ve_surface_options_free(ve_surface_options* o);
+/* Whether each of n quotes of a session enters the surface, and its call delta N(d1) on the forward at its own vol
+   (NaN where refused). options NULL = defaults. A quote is admitted when mid >= min_premium,
+   0 <= spread <= max_relative_spread * mid (spread = ask - bid), days >= min_days, t > 0, strike > 0, vol in the
+   bracket, vega finite and > 0 (any positive scale), and it is out of the money against the forward (a call with
+   K >= F, a put with K < F). A forward that is not finite and > 0 fails the call ("quote 3: ..."), writing nothing;
+   any other bad field, an unknown side included, only refuses its quote. */
+VE_API ve_status ve_surface_admit(const ve_surface_options* options, size_t n, const int32_t* side,
+                                  const double* strike, const double* forward, const double* t, const double* days,
+                                  const double* mid, const double* spread, const double* vol, const double* vega,
+                                  int32_t* admitted, double* call_delta);
+/* The surface of n admitted inputs (days > 0, call delta in [0, 1], vol finite and > 0, vega finite and >= 0, and
+   an id per expiry, used only to count expiries); an invalid input fails the call ("input 2: ...") and *out stays
+   NULL. n = 0 gives a surface with every point null. */
+VE_API ve_status ve_surface_fit(const ve_surface_options* options, size_t n, const double* days,
+                                const double* call_delta, const double* vol, const double* vega,
+                                const int64_t* expiry, ve_surface** out);
+/* Views valid until the surface is freed. The grids hold tenors x deltas values, a row per tenor; a point below the
+   coverage floor, without vega or with a vol that is not finite is NaN. Counts are the inputs and the expiries of
+   weight >= 0.01 at the point. Per tenor, atm = vol(0.50), rr25 = vol(0.25) - vol(0.75) and
+   bf25 = (vol(0.25) + vol(0.75)) / 2 - atm, NaN when a point they need is null or not on the grid. */
+VE_API ve_status ve_surface_vol(const ve_surface* s, const double** data, size_t* len);
+VE_API ve_status ve_surface_coverage(const ve_surface* s, const double** data, size_t* len);
+VE_API ve_status ve_surface_option_counts(const ve_surface* s, const size_t** data, size_t* len);
+VE_API ve_status ve_surface_expiry_counts(const ve_surface* s, const size_t** data, size_t* len);
+VE_API ve_status ve_surface_atm(const ve_surface* s, const double** data, size_t* len);
+VE_API ve_status ve_surface_rr25(const ve_surface* s, const double** data, size_t* len);
+VE_API ve_status ve_surface_bf25(const ve_surface* s, const double** data, size_t* len);
+VE_API ve_status ve_surface_tenor_days(const ve_surface* s, const double** data, size_t* len);
+VE_API ve_status ve_surface_deltas(const ve_surface* s, const double** data, size_t* len);
+VE_API void ve_surface_free(ve_surface* s);
+
 #ifdef __cplusplus
 }
 #endif

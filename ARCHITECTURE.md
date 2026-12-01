@@ -41,6 +41,7 @@ Laplace likelihoods and optional two-stage standard errors.
 
   src/linalg   Cholesky, least squares (depends on nothing; used by model and fit)
   src/simd     vector kernels over std::span<double>, run-time dispatched (used by model and dcc)
+  src/options  European options and the volatility surface (depends on nothing but the standard library)
 ```
 
 Dependencies point one way: `core` <- `ad` <- `mean`, `garch`, `dist` <- `model` <- `fit` <- `forecast` <- `sim` <- `capi`,
@@ -81,6 +82,7 @@ depends on `dcc` and `dcc` on it for that dispatch only: `dist` <- `dcc/copula` 
 | `src/capi/results/regressor_rows.*` | The checks and copies of the regressors of a horizon, shared by the forecast and the simulation |
 | `src/capi/results/diagnostics_api.cpp` | Diagnostic argument checks and caller-owned result arrays over immutable fits |
 | `src/capi/dcc/` | DCC spec/options, batch fitting, immutable result accessors, lazy covariance cache and deferred standard-error handles; `dcc_forecast_api.cpp` (`ve_dcc_future`, `ve_dcc_forecast`) and `dcc_sim_api.cpp` (`ve_simulate_dcc`, `ve_dcc_sim`) |
+| `src/capi/options/` | `option_api.cpp` (`ve_option_*`: every option is validated before any output is written, the first bad index in the message) and `surface_api.cpp` (`ve_surface_options` setters that keep the old values on a refusal, `ve_surface_admit`, `ve_surface_fit` and the `ve_surface` views) |
 | `src/core/context.hpp`, `context.cpp` | `ve::Context`: the thread pool and thread count |
 | `src/core/spec.hpp` | `ve::Spec` (model, order, distribution, mean, fixed and start values, variance targeting) and `ve::FitConfig` (iterations, tolerance, variance initialization): copyable values |
 | `src/core/panel.hpp` | `ve::PanelView`: a borrowed pointer, T, N, element strides and optional per-series start and length |
@@ -124,6 +126,7 @@ depends on `dcc` and `dcc` on it for that dispatch only: `dist` <- `dcc/copula` 
 | `src/forecast/forecast.hpp`, `forecast.cpp` | `forecast`: the mean (ARMA, regressors, `archm`, `rugarch`'s ARFIMA rule) over the variance forecast |
 | `src/forecast/variance_forecast.*`, `inputs.hpp` | The variance forecast of each family, in sigma2, log sigma2 or sigma^delta, with future shocks at their expectation; csGARCH by `rugarch`'s closed form from h = 2. The shock moments (pi, E\|z\|, kappa) are computed once per call (`moments_of`) |
 | `src/forecast/step.hpp` | `first_step`: the forecast of one step with its mean level and csGARCH q, the step a simulation repeats |
+| `src/options/` | European options and the volatility surface, apart from the GARCH stack: `black76.*` (Black-76 on two clocks, the vol's t and the discount's tau, its greeks and the checks of a contract), `implied_vol.*` (Newton from the inflection point, then Brent on the bracket Newton narrowed; the reason a premium has no vol), `admission.*` (whether a quote of a session enters the surface, and its call delta on the forward), `surface.*` (the IvyDB Gaussian kernel of one session on ln(days) x call delta, with its atm, rr25 and bf25). No calendar convention lives here: both clocks and the theta step come from the caller |
 | `src/sim/philox.hpp` | Philox4x32-10 and `Stream`, the stream of one path (key = seed, counter = (block, path)) |
 | `src/sim/samplers.*` | Box-Muller, Marsaglia-Tsang gamma, Hormann-Leydold GIG, and `Sampler`: z of the standardized density of a fit, for the eight distributions |
 | `src/sim/start.*` | `Start`: the state the paths start from, the final state of a fit or the unconditional state of a spec with every parameter fixed |

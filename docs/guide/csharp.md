@@ -122,6 +122,55 @@ of the eight standardized densities and the fit's skew, shape and ghlambda in a 
 closed form for the normal, the Student t and the Johnson SU and a quadrature for the others. Both are positive as losses, at a
 confidence in (0, 1); anything out of range throws a `VolEngineException` with `Status.InvalidArgument`.
 
+## Options and volatility surface
+
+```csharp
+// One session: three expiries, nine strikes each; your clocks (sessions / 252, calendar days / 365.25).
+const double spot = 30.0, rate = 0.1375;
+double[] days = [.. Enumerable.Repeat(30.0, 9), .. Enumerable.Repeat(60.0, 9), .. Enumerable.Repeat(120.0, 9)];
+double[] t = [.. days.Select(d => Math.Round(d * 252 / 365.25) / 252)];
+double[] tau = [.. days.Select(d => d / 365.25)];
+double[] forward = [.. tau.Select(years => spot * Math.Exp(rate * years))];
+double[] strike = [.. forward.Select((f, i) => f * (0.8 + (0.05 * (i % 9))))];
+OptionSide[] side = [.. strike.Select((k, i) => k >= forward[i] ? OptionSide.Call : OptionSide.Put)];
+var chain = new OptionContracts
+{
+    Side = side, Spot = [.. days.Select(_ => spot)], Strike = strike, T = t, Tau = tau,
+    Rate = [.. days.Select(_ => rate)],
+};
+double[] smile = [.. strike.Select((k, i) => 0.3 + (0.2 * Math.Pow(Math.Log(k / forward[i]), 2)))];
+double[] mid = [.. OptionPricing.Price(chain, smile).Select(p => Math.Round(p, 2))];
+ImpliedVols solved = OptionPricing.ImpliedVol(chain, mid);
+SurfaceAdmission admission = VolatilitySurface.Admit(new SurfaceQuotes
+{
+    Side = side, Strike = strike, Forward = forward, T = t, Days = days, Mid = mid,
+    Spread = [.. mid.Select(_ => 0.02)], Vol = solved.Vol, Vega = solved.VegaUnit,
+});
+int[] kept = [.. Enumerable.Range(0, days.Length).Where(i => admission.Admitted[i])];
+SurfaceGrid grid = VolatilitySurface.Fit(new SurfaceInputs
+{
+    Days = [.. kept.Select(i => days[i])], CallDelta = [.. kept.Select(i => admission.CallDelta[i])],
+    Vol = [.. kept.Select(i => solved.Vol[i])], Vega = [.. kept.Select(i => solved.VegaUnit[i])],
+    Expiry = [.. kept.Select(i => (long)days[i])],
+});
+Console.WriteLine($"30-day atm {grid.Atm[0]:F4}, rr25 {grid.Rr25[0]:F4}");
+```
+
+`OptionPricing` prices European options on Black-76 with two clocks: `T` runs the vol and `Tau` the discount, both in
+years and both your convention (no calendar is assumed). `Price`, `Greeks` (theta over the step `dt` of t and `dtau` of
+tau that you pass) and `ImpliedVol` take an `OptionContracts` of equal-length columns and make one native call for the
+batch; `ImpliedVol` gives the vol, its vega per unit of vol and an `ImpliedVolReason` (Ok, or Expired, BelowIntrinsic,
+AboveBound, NoConvergence), with NaN where there is no vol. An invalid option throws a `VolEngineException` whose
+message starts with its index.
+
+`VolatilitySurface` builds one session's surface (the OptionMetrics IvyDB kernel on ln(calendar days) by the call delta
+on the forward): `Admit` keeps the quotes with a mid of at least 0.01, a spread (ask − bid) of at most half the mid, 7
+days or more, a vol in [0.001, 5], a positive vega and out of the money against the forward; `Fit` returns a
+`SurfaceGrid` of 8 tenors by 17 deltas by default (NaN where coverage is short) with the atm, rr25 and bf25 of each
+tenor. `SurfaceOptions` changes the limits, the grid and the bandwidths (variances). Form the mid and the spread from
+the quoted decimals or ticks (a `decimal`, not an `ask - bid` in `double`, which can land just over the limit). Every
+call is pure, so sessions can be fitted with `Parallel.For`.
+
 ## Diagnostics
 
 ```csharp

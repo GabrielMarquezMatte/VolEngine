@@ -12,6 +12,8 @@
 #include "fit/batch.hpp"
 #include "fit/fit_result.hpp"
 #include "forecast/forecast.hpp"
+#include "options/admission.hpp"
+#include "options/surface.hpp"
 #include "sim/simulate.hpp"
 
 #include <cstddef>
@@ -184,4 +186,18 @@ struct ve_dcc_sim
 {
     ve::dcc::future::DccSimulation simulation;
     bool correlations = false;
+};
+
+struct ve_surface_options
+{
+    ve::options::AdmissionRules rules;
+    ve::options::KernelSettings kernel;
+};
+
+// A fitted surface with the grid it was fitted on, so its views stand alone.
+struct ve_surface
+{
+    ve::options::Surface surface;
+    std::vector<double> tenor_days;
+    std::vector<double> deltas;
 };

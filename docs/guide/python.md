@@ -159,6 +159,51 @@ paths = ctx.simulate(dcc, horizon=10, paths=2000, seed=5, checkpoints=[1, 10])
 print(ve.risk.empirical(paths.cumulative[:, 1, :], [0.5, 0.3, 0.2], confidence=0.99))
 ```
 
+## Options and volatility surface
+
+`ve.options` prices European options on Black-76 with two clocks: `t` runs the vol and `tau` the discount, both in
+years and both your convention (the library assumes no calendar; below, sessions / 252 and calendar days / 365.25).
+`Contracts(side, spot, strike, t, tau, rate)` holds a batch as columns, scalars repeating; `price`, `greeks` and
+`implied_vol` each make one native call for the whole batch. Theta is quoted over the step you pass, `dt` of `t` and
+`dtau` of `tau`. `implied_vol` returns the vol, its vega per unit of vol and an `IvReason` per premium (`OK`, or why
+there is no vol: `EXPIRED`, `BELOW_INTRINSIC`, `ABOVE_BOUND`, `NO_CONVERGENCE`), never a meaningless number. An invalid
+input raises `VolEngineError` naming the first bad option ("option 12: ...").
+
+```python
+from volengine.options import Contracts, KernelInputs, Quotes, Side
+
+spot, rate = 30.0, 0.1375
+days = np.repeat([30.0, 60.0, 120.0], 9)                      # calendar days to three expiries
+t, tau = np.round(days * 252 / 365.25) / 252, days / 365.25    # your clocks: sessions / 252, days / 365.25
+forward = spot * np.exp(rate * tau)
+strike = forward * np.tile(np.linspace(0.8, 1.2, 9), 3)
+side = np.where(strike >= forward, Side.CALL, Side.PUT)        # out of the money against the forward
+chain = Contracts(side=side, spot=spot, strike=strike, t=t, tau=tau, rate=rate)
+mid = np.round(ve.options.price(chain, 0.3 + 0.2 * np.log(strike / forward) ** 2), 2)   # quotes in cents
+greeks = ve.options.greeks(chain, 0.3, dt=1 / 252, dtau=1 / 365.25)
+solved = ve.options.implied_vol(chain, mid)
+print(solved.reason[:3], greeks.theta[:3])
+```
+
+The surface of a session takes three calls: invert the mids, admit the quotes, fit the kernel (OptionMetrics IvyDB,
+on ln(calendar days) by the call delta on the forward). `admit` keeps the quotes with a mid of at least 0.01, a spread
+(ask - bid) of at most half the mid, 7 days or more, a vol in [0.001, 5], a positive vega, and out of the money against
+the forward; it returns the mask and each quote's call delta. `fit_surface` returns the grid (8 tenors by 17 deltas
+by default, NaN where coverage is short) with the atm, rr25 and bf25 of each tenor. `SurfaceOptions` changes the limits,
+the grid and the bandwidths (variances). Form the mid and the spread from the quoted decimals or ticks: an `ask - bid`
+in floating point can land just over the limit where the decimal one is on it.
+
+```python
+spread = np.full(mid.size, 0.02)
+quotes = Quotes(side=side, strike=strike, forward=forward, t=t, days=days, mid=mid, spread=spread,
+                vol=solved.vol, vega=solved.vega_unit)
+admitted, call_delta = ve.options.admit(quotes)
+surface = ve.options.fit_surface(KernelInputs(days=days[admitted], call_delta=call_delta[admitted],
+                                              vol=solved.vol[admitted], vega=solved.vega_unit[admitted],
+                                              expiry=days[admitted].astype(np.int64)))
+print(surface.tenor_days[:2], surface.atm[:2])
+```
+
 ## Cancellation
 
 `fit`, `fit_dcc`, `standard_errors` and `simulate` take a keyword-only `cancel=`, a `Cancel`. Its `cancel()` can be

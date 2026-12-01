@@ -1,1 +1,193 @@
 #nullable enable
+VolEngine.ImpliedVolReason
+VolEngine.ImpliedVolReason.AboveBound = 3 -> VolEngine.ImpliedVolReason
+VolEngine.ImpliedVolReason.BelowIntrinsic = 2 -> VolEngine.ImpliedVolReason
+VolEngine.ImpliedVolReason.Expired = 1 -> VolEngine.ImpliedVolReason
+VolEngine.ImpliedVolReason.NoConvergence = 4 -> VolEngine.ImpliedVolReason
+VolEngine.ImpliedVolReason.Ok = 0 -> VolEngine.ImpliedVolReason
+VolEngine.ImpliedVols
+VolEngine.ImpliedVols.<Clone>$() -> VolEngine.ImpliedVols!
+VolEngine.ImpliedVols.Deconstruct(out double[]! Vol, out double[]! VegaUnit, out VolEngine.ImpliedVolReason[]! Reason) -> void
+VolEngine.ImpliedVols.Equals(VolEngine.ImpliedVols? other) -> bool
+VolEngine.ImpliedVols.ImpliedVols(double[]! Vol, double[]! VegaUnit, VolEngine.ImpliedVolReason[]! Reason) -> void
+VolEngine.ImpliedVols.Reason.get -> VolEngine.ImpliedVolReason[]!
+VolEngine.ImpliedVols.Reason.init -> void
+VolEngine.ImpliedVols.VegaUnit.get -> double[]!
+VolEngine.ImpliedVols.VegaUnit.init -> void
+VolEngine.ImpliedVols.Vol.get -> double[]!
+VolEngine.ImpliedVols.Vol.init -> void
+VolEngine.OptionContracts
+VolEngine.OptionContracts.<Clone>$() -> VolEngine.OptionContracts!
+VolEngine.OptionContracts.Equals(VolEngine.OptionContracts? other) -> bool
+VolEngine.OptionContracts.OptionContracts() -> void
+VolEngine.OptionContracts.Rate.get -> double[]!
+VolEngine.OptionContracts.Rate.init -> void
+VolEngine.OptionContracts.Side.get -> VolEngine.OptionSide[]!
+VolEngine.OptionContracts.Side.init -> void
+VolEngine.OptionContracts.Spot.get -> double[]!
+VolEngine.OptionContracts.Spot.init -> void
+VolEngine.OptionContracts.Strike.get -> double[]!
+VolEngine.OptionContracts.Strike.init -> void
+VolEngine.OptionContracts.T.get -> double[]!
+VolEngine.OptionContracts.T.init -> void
+VolEngine.OptionContracts.Tau.get -> double[]!
+VolEngine.OptionContracts.Tau.init -> void
+VolEngine.OptionGreeks
+VolEngine.OptionGreeks.<Clone>$() -> VolEngine.OptionGreeks!
+VolEngine.OptionGreeks.Deconstruct(out double[]! Delta, out double[]! Gamma, out double[]! Vega, out double[]! VegaUnit, out double[]! Theta, out double[]! Rho) -> void
+VolEngine.OptionGreeks.Delta.get -> double[]!
+VolEngine.OptionGreeks.Delta.init -> void
+VolEngine.OptionGreeks.Equals(VolEngine.OptionGreeks? other) -> bool
+VolEngine.OptionGreeks.Gamma.get -> double[]!
+VolEngine.OptionGreeks.Gamma.init -> void
+VolEngine.OptionGreeks.OptionGreeks(double[]! Delta, double[]! Gamma, double[]! Vega, double[]! VegaUnit, double[]! Theta, double[]! Rho) -> void
+VolEngine.OptionGreeks.Rho.get -> double[]!
+VolEngine.OptionGreeks.Rho.init -> void
+VolEngine.OptionGreeks.Theta.get -> double[]!
+VolEngine.OptionGreeks.Theta.init -> void
+VolEngine.OptionGreeks.Vega.get -> double[]!
+VolEngine.OptionGreeks.Vega.init -> void
+VolEngine.OptionGreeks.VegaUnit.get -> double[]!
+VolEngine.OptionGreeks.VegaUnit.init -> void
+VolEngine.OptionPricing
+VolEngine.OptionSide
+VolEngine.OptionSide.Call = 0 -> VolEngine.OptionSide
+VolEngine.OptionSide.Put = 1 -> VolEngine.OptionSide
+VolEngine.SurfaceAdmission
+VolEngine.SurfaceAdmission.<Clone>$() -> VolEngine.SurfaceAdmission!
+VolEngine.SurfaceAdmission.Admitted.get -> bool[]!
+VolEngine.SurfaceAdmission.Admitted.init -> void
+VolEngine.SurfaceAdmission.CallDelta.get -> double[]!
+VolEngine.SurfaceAdmission.CallDelta.init -> void
+VolEngine.SurfaceAdmission.Deconstruct(out bool[]! Admitted, out double[]! CallDelta) -> void
+VolEngine.SurfaceAdmission.Equals(VolEngine.SurfaceAdmission? other) -> bool
+VolEngine.SurfaceAdmission.SurfaceAdmission(bool[]! Admitted, double[]! CallDelta) -> void
+VolEngine.SurfaceGrid
+VolEngine.SurfaceGrid.<Clone>$() -> VolEngine.SurfaceGrid!
+VolEngine.SurfaceGrid.Atm.get -> double[]!
+VolEngine.SurfaceGrid.Atm.init -> void
+VolEngine.SurfaceGrid.Bf25.get -> double[]!
+VolEngine.SurfaceGrid.Bf25.init -> void
+VolEngine.SurfaceGrid.Coverage.get -> double[,]!
+VolEngine.SurfaceGrid.Coverage.init -> void
+VolEngine.SurfaceGrid.Deconstruct(out double[]! TenorDays, out double[]! Deltas, out double[,]! Vol, out double[,]! Coverage, out int[,]! OptionCounts, out int[,]! ExpiryCounts, out double[]! Atm, out double[]! Rr25, out double[]! Bf25) -> void
+VolEngine.SurfaceGrid.Deltas.get -> double[]!
+VolEngine.SurfaceGrid.Deltas.init -> void
+VolEngine.SurfaceGrid.Equals(VolEngine.SurfaceGrid? other) -> bool
+VolEngine.SurfaceGrid.ExpiryCounts.get -> int[,]!
+VolEngine.SurfaceGrid.ExpiryCounts.init -> void
+VolEngine.SurfaceGrid.OptionCounts.get -> int[,]!
+VolEngine.SurfaceGrid.OptionCounts.init -> void
+VolEngine.SurfaceGrid.Rr25.get -> double[]!
+VolEngine.SurfaceGrid.Rr25.init -> void
+VolEngine.SurfaceGrid.SurfaceGrid(double[]! TenorDays, double[]! Deltas, double[,]! Vol, double[,]! Coverage, int[,]! OptionCounts, int[,]! ExpiryCounts, double[]! Atm, double[]! Rr25, double[]! Bf25) -> void
+VolEngine.SurfaceGrid.TenorDays.get -> double[]!
+VolEngine.SurfaceGrid.TenorDays.init -> void
+VolEngine.SurfaceGrid.Vol.get -> double[,]!
+VolEngine.SurfaceGrid.Vol.init -> void
+VolEngine.SurfaceInputs
+VolEngine.SurfaceInputs.<Clone>$() -> VolEngine.SurfaceInputs!
+VolEngine.SurfaceInputs.CallDelta.get -> double[]!
+VolEngine.SurfaceInputs.CallDelta.init -> void
+VolEngine.SurfaceInputs.Days.get -> double[]!
+VolEngine.SurfaceInputs.Days.init -> void
+VolEngine.SurfaceInputs.Equals(VolEngine.SurfaceInputs? other) -> bool
+VolEngine.SurfaceInputs.Expiry.get -> long[]!
+VolEngine.SurfaceInputs.Expiry.init -> void
+VolEngine.SurfaceInputs.SurfaceInputs() -> void
+VolEngine.SurfaceInputs.Vega.get -> double[]!
+VolEngine.SurfaceInputs.Vega.init -> void
+VolEngine.SurfaceInputs.Vol.get -> double[]!
+VolEngine.SurfaceInputs.Vol.init -> void
+VolEngine.SurfaceOptions
+VolEngine.SurfaceOptions.<Clone>$() -> VolEngine.SurfaceOptions!
+VolEngine.SurfaceOptions.DeltaBandwidth.get -> double
+VolEngine.SurfaceOptions.DeltaBandwidth.init -> void
+VolEngine.SurfaceOptions.Deltas.get -> System.Collections.Generic.IReadOnlyList<double>!
+VolEngine.SurfaceOptions.Deltas.init -> void
+VolEngine.SurfaceOptions.Equals(VolEngine.SurfaceOptions? other) -> bool
+VolEngine.SurfaceOptions.High.get -> double
+VolEngine.SurfaceOptions.High.init -> void
+VolEngine.SurfaceOptions.Low.get -> double
+VolEngine.SurfaceOptions.Low.init -> void
+VolEngine.SurfaceOptions.MaxRelativeSpread.get -> double
+VolEngine.SurfaceOptions.MaxRelativeSpread.init -> void
+VolEngine.SurfaceOptions.MinCoverage.get -> double
+VolEngine.SurfaceOptions.MinCoverage.init -> void
+VolEngine.SurfaceOptions.MinDays.get -> double
+VolEngine.SurfaceOptions.MinDays.init -> void
+VolEngine.SurfaceOptions.MinPremium.get -> double
+VolEngine.SurfaceOptions.MinPremium.init -> void
+VolEngine.SurfaceOptions.SurfaceOptions() -> void
+VolEngine.SurfaceOptions.TenorBandwidth.get -> double
+VolEngine.SurfaceOptions.TenorBandwidth.init -> void
+VolEngine.SurfaceOptions.TenorDays.get -> System.Collections.Generic.IReadOnlyList<double>!
+VolEngine.SurfaceOptions.TenorDays.init -> void
+VolEngine.SurfaceQuotes
+VolEngine.SurfaceQuotes.<Clone>$() -> VolEngine.SurfaceQuotes!
+VolEngine.SurfaceQuotes.Days.get -> double[]!
+VolEngine.SurfaceQuotes.Days.init -> void
+VolEngine.SurfaceQuotes.Equals(VolEngine.SurfaceQuotes? other) -> bool
+VolEngine.SurfaceQuotes.Forward.get -> double[]!
+VolEngine.SurfaceQuotes.Forward.init -> void
+VolEngine.SurfaceQuotes.Mid.get -> double[]!
+VolEngine.SurfaceQuotes.Mid.init -> void
+VolEngine.SurfaceQuotes.Side.get -> VolEngine.OptionSide[]!
+VolEngine.SurfaceQuotes.Side.init -> void
+VolEngine.SurfaceQuotes.Spread.get -> double[]!
+VolEngine.SurfaceQuotes.Spread.init -> void
+VolEngine.SurfaceQuotes.Strike.get -> double[]!
+VolEngine.SurfaceQuotes.Strike.init -> void
+VolEngine.SurfaceQuotes.SurfaceQuotes() -> void
+VolEngine.SurfaceQuotes.T.get -> double[]!
+VolEngine.SurfaceQuotes.T.init -> void
+VolEngine.SurfaceQuotes.Vega.get -> double[]!
+VolEngine.SurfaceQuotes.Vega.init -> void
+VolEngine.SurfaceQuotes.Vol.get -> double[]!
+VolEngine.SurfaceQuotes.Vol.init -> void
+VolEngine.VolatilitySurface
+override VolEngine.ImpliedVols.Equals(object? obj) -> bool
+override VolEngine.ImpliedVols.GetHashCode() -> int
+override VolEngine.ImpliedVols.ToString() -> string!
+override VolEngine.OptionContracts.Equals(object? obj) -> bool
+override VolEngine.OptionContracts.GetHashCode() -> int
+override VolEngine.OptionContracts.ToString() -> string!
+override VolEngine.OptionGreeks.Equals(object? obj) -> bool
+override VolEngine.OptionGreeks.GetHashCode() -> int
+override VolEngine.OptionGreeks.ToString() -> string!
+override VolEngine.SurfaceAdmission.Equals(object? obj) -> bool
+override VolEngine.SurfaceAdmission.GetHashCode() -> int
+override VolEngine.SurfaceAdmission.ToString() -> string!
+override VolEngine.SurfaceGrid.Equals(object? obj) -> bool
+override VolEngine.SurfaceGrid.GetHashCode() -> int
+override VolEngine.SurfaceGrid.ToString() -> string!
+override VolEngine.SurfaceInputs.Equals(object? obj) -> bool
+override VolEngine.SurfaceInputs.GetHashCode() -> int
+override VolEngine.SurfaceInputs.ToString() -> string!
+override VolEngine.SurfaceOptions.Equals(object? obj) -> bool
+override VolEngine.SurfaceOptions.GetHashCode() -> int
+override VolEngine.SurfaceOptions.ToString() -> string!
+override VolEngine.SurfaceQuotes.Equals(object? obj) -> bool
+override VolEngine.SurfaceQuotes.GetHashCode() -> int
+override VolEngine.SurfaceQuotes.ToString() -> string!
+static VolEngine.ImpliedVols.operator !=(VolEngine.ImpliedVols? left, VolEngine.ImpliedVols? right) -> bool
+static VolEngine.ImpliedVols.operator ==(VolEngine.ImpliedVols? left, VolEngine.ImpliedVols? right) -> bool
+static VolEngine.OptionContracts.operator !=(VolEngine.OptionContracts? left, VolEngine.OptionContracts? right) -> bool
+static VolEngine.OptionContracts.operator ==(VolEngine.OptionContracts? left, VolEngine.OptionContracts? right) -> bool
+static VolEngine.OptionGreeks.operator !=(VolEngine.OptionGreeks? left, VolEngine.OptionGreeks? right) -> bool
+static VolEngine.OptionGreeks.operator ==(VolEngine.OptionGreeks? left, VolEngine.OptionGreeks? right) -> bool
+static VolEngine.OptionPricing.Greeks(VolEngine.OptionContracts! contracts, double[]! vol, double[]! dt, double[]! dtau) -> VolEngine.OptionGreeks!
+static VolEngine.OptionPricing.ImpliedVol(VolEngine.OptionContracts! contracts, double[]! premium, double low = 0.001, double high = 5) -> VolEngine.ImpliedVols!
+static VolEngine.OptionPricing.Price(VolEngine.OptionContracts! contracts, double[]! vol) -> double[]!
+static VolEngine.SurfaceAdmission.operator !=(VolEngine.SurfaceAdmission? left, VolEngine.SurfaceAdmission? right) -> bool
+static VolEngine.SurfaceAdmission.operator ==(VolEngine.SurfaceAdmission? left, VolEngine.SurfaceAdmission? right) -> bool
+static VolEngine.SurfaceGrid.operator !=(VolEngine.SurfaceGrid? left, VolEngine.SurfaceGrid? right) -> bool
+static VolEngine.SurfaceGrid.operator ==(VolEngine.SurfaceGrid? left, VolEngine.SurfaceGrid? right) -> bool
+static VolEngine.SurfaceInputs.operator !=(VolEngine.SurfaceInputs? left, VolEngine.SurfaceInputs? right) -> bool
+static VolEngine.SurfaceInputs.operator ==(VolEngine.SurfaceInputs? left, VolEngine.SurfaceInputs? right) -> bool
+static VolEngine.SurfaceOptions.operator !=(VolEngine.SurfaceOptions? left, VolEngine.SurfaceOptions? right) -> bool
+static VolEngine.SurfaceOptions.operator ==(VolEngine.SurfaceOptions? left, VolEngine.SurfaceOptions? right) -> bool
+static VolEngine.SurfaceQuotes.operator !=(VolEngine.SurfaceQuotes? left, VolEngine.SurfaceQuotes? right) -> bool
+static VolEngine.SurfaceQuotes.operator ==(VolEngine.SurfaceQuotes? left, VolEngine.SurfaceQuotes? right) -> bool
+static VolEngine.VolatilitySurface.Admit(VolEngine.SurfaceQuotes! quotes, VolEngine.SurfaceOptions? options = null) -> VolEngine.SurfaceAdmission!
+static VolEngine.VolatilitySurface.Fit(VolEngine.SurfaceInputs! inputs, VolEngine.SurfaceOptions? options = null) -> VolEngine.SurfaceGrid!

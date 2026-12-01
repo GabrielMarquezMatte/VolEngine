@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.28)
-set(VE_VERSION 1.3.1 CACHE STRING "VolEngine version (x.y.z)")
+set(VE_VERSION 1.4.0 CACHE STRING "VolEngine version (x.y.z)")
 project(VolEngine VERSION ${VE_VERSION} LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 23)
@@ -114,6 +114,10 @@ add_library(volengine_core STATIC
     src/model/likelihood/adjoint.cpp
     src/model/parameter_map.cpp
     src/model/start_values.cpp
+    src/options/admission.cpp
+    src/options/black76.cpp
+    src/options/implied_vol.cpp
+    src/options/surface.cpp
     src/risk/empirical.cpp
     src/risk/parametric.cpp
     src/sim/path.cpp
@@ -148,6 +152,8 @@ src/capi/dcc/dcc_sim_api.cpp
     src/capi/results/forecast_api.cpp
     src/capi/results/regressor_rows.cpp
     src/capi/results/sim_api.cpp
+    src/capi/options/option_api.cpp
+    src/capi/options/surface_api.cpp
     src/capi/risk/risk_api.cpp
     src/capi/spec_api.cpp
     src/capi/panel_api.cpp
@@ -199,6 +205,8 @@ if(VE_BUILD_TESTS)
         tests/unit/capi/results/forecast_test.cpp
         tests/unit/capi/panel_test.cpp
         tests/unit/capi/results/sim_test.cpp
+        tests/unit/capi/options/option_test.cpp
+        tests/unit/capi/options/surface_test.cpp
         tests/unit/capi/risk/risk_test.cpp
         tests/unit/capi/spec_test.cpp
         tests/unit/cov/estimators_test.cpp
@@ -252,6 +260,11 @@ if(VE_BUILD_TESTS)
         tests/unit/model/parameter_map_test.cpp
         tests/unit/model/start_values_test.cpp
         tests/unit/optim/lbfgs_test.cpp
+        tests/unit/options/admission_test.cpp
+        tests/unit/options/black76_test.cpp
+        tests/unit/options/implied_vol_test.cpp
+        tests/unit/options/parity_test.cpp
+        tests/unit/options/surface_test.cpp
         tests/unit/risk/measures_test.cpp
         tests/unit/sim/philox_test.cpp
         tests/unit/sim/samplers_test.cpp
@@ -290,7 +303,7 @@ if(VE_BUILD_BENCHMARKS)
         SYSTEM)
     FetchContent_MakeAvailable(benchmark)
 
-    add_executable(volengine_benchmarks tests/benchmarks/fit_benchmarks.cpp)
+    add_executable(volengine_benchmarks tests/benchmarks/fit_benchmarks.cpp tests/benchmarks/options_benchmarks.cpp)
     target_include_directories(volengine_benchmarks PRIVATE tests/unit tests/benchmarks)
     target_link_libraries(volengine_benchmarks PRIVATE volengine_core volengine benchmark::benchmark)
     target_compile_options(volengine_benchmarks PRIVATE ${VE_WARNING_FLAGS} ${VE_FLOAT_FLAGS})
