@@ -149,6 +149,10 @@ extern "C" ve_status ve_surface_options_set_vol_bracket(ve_surface_options* o, d
 extern "C" ve_status ve_surface_options_set_grid(ve_surface_options* o, const double* tenor_days, size_t tenors,
                                                  const double* deltas, size_t delta_count)
 {
+    if (o == nullptr)
+    {
+        return guard([] { return set_error(VE_INVALID_HANDLE, "o must not be null"); });
+    }
     if ((tenors > 0 && tenor_days == nullptr) || (delta_count > 0 && deltas == nullptr))
     {
         return guard([] { return set_error(VE_INVALID_ARGUMENT, "the grid arrays must not be null"); });

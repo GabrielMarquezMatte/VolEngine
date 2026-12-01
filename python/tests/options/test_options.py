@@ -142,3 +142,28 @@ def test_surface_options_take_lists_and_are_reused() -> None:
     assert first.vol.shape == (2, 3)
     assert same(first.vol, again.vol)
     assert options == SurfaceOptions(tenor_days=(30.0, 90.0), deltas=(0.25, 0.5, 0.75))
+
+
+def test_integer_columns_must_hold_integers() -> None:
+    with pytest.raises(ValueError):
+        Contracts(side=[0.7, 1.2], spot=30.0, strike=[30.0, 31.0], t=0.5, tau=0.5, rate=0.1)
+    with pytest.raises(ValueError):
+        Contracts(side=2**32 + 1, spot=30.0, strike=30.0, t=0.5, tau=0.5, rate=0.1)
+    with pytest.raises(ValueError):
+        KernelInputs(days=[30.0, 30.0, 60.0], call_delta=0.5, vol=0.2, vega=1.0, expiry=[1.9, 1.2, 2.0])
+    accepted = KernelInputs(days=[30.0, 60.0], call_delta=0.5, vol=0.2, vega=1.0, expiry=[30.0, 60.0])
+    assert np.asarray(accepted.expiry).dtype == np.int64
+
+
+def test_a_length_one_column_is_not_broadcast() -> None:
+    with pytest.raises(ValueError):
+        Contracts(side=Side.CALL, spot=[100.0], strike=[90.0, 100.0, 110.0], t=0.5, tau=0.5, rate=0.1)
+    with pytest.raises(ValueError):
+        ve.options.price(hull(), [0.2])
+
+
+def test_surface_arrays_are_writable() -> None:
+    surface = ve.options.fit_surface(session(3))
+    surface.vol[0, 0] = 0.5
+    surface.atm[0] = 0.5
+    assert surface.option_counts.flags.writeable

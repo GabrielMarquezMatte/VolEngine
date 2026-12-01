@@ -675,8 +675,9 @@ VE_API ve_status ve_option_implied_vol(size_t n, const int32_t* side, const doub
    The surface of one session by a Gaussian kernel (OptionMetrics IvyDB) on x = ln(calendar days to expiry) and
    y = the call delta on the forward N(d1). At a grid point each input weighs exp(-(x - x0)^2 / (2 hT)) *
    exp(-(y - y0)^2 / (2 hD)), hT and hD being variances; the point's vol is sum(vega w vol) / sum(vega w) and its
-   coverage sum(w). The functions read their options without changing them, so one options handle may serve
-   concurrent calls; each call is single-threaded and pure, so sessions can be fitted in parallel by the caller.
+   coverage sum(w). admit and fit only read their options, so one options handle may serve concurrent calls as long
+   as no setter runs on it at the same time; each call is single-threaded and pure, so the caller can fit sessions
+   in parallel.
    Since 1.4.0. */
 typedef struct ve_surface_options ve_surface_options;
 typedef struct ve_surface ve_surface;

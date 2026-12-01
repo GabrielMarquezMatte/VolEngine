@@ -136,8 +136,9 @@ def _copy(function: Callable[..., int], surface: int, ctype: Any, dtype: Any) ->
     check(function(surface, ctypes.byref(data), ctypes.byref(length)))
     if length.value == 0:
         return np.empty(0, dtype=dtype)
-    # string_at copies the view out of the surface; frombuffer reads that copy in place.
-    return np.frombuffer(ctypes.string_at(data, length.value * ctypes.sizeof(ctype)), dtype=dtype)
+    out = np.empty(length.value, dtype=dtype)
+    ctypes.memmove(out.ctypes.data, data, out.nbytes)
+    return out
 
 
 def _read(surface: int) -> Surface:

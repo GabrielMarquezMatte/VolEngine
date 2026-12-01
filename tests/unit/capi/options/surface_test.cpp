@@ -288,6 +288,11 @@ TEST(CapiSurface, NullHandlesAndOutputs)
     ve_surface_options_free(nullptr);
 }
 
+TEST(CapiSurface, NullOptionsHandleComesBeforeNullArrays)
+{
+    EXPECT_EQ(ve_surface_options_set_grid(nullptr, nullptr, 2, nullptr, 3), VE_INVALID_HANDLE);
+}
+
 TEST(CapiSurface, OptionsAreReadOnlyAcrossThreads)
 {
     const Options options = make_options();
