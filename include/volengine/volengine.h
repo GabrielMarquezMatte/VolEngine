@@ -671,6 +671,62 @@ VE_API ve_status ve_option_implied_vol(size_t n, const int32_t* side, const doub
                                        const double* t, const double* tau, const double* rate, const double* premium,
                                        double low, double high, double* vol, double* vega_unit, int32_t* reason);
 
+/* ---- Volatility surface (ve_surface_*) ----
+   The surface of one session by a Gaussian kernel (OptionMetrics IvyDB) on x = ln(calendar days to expiry) and
+   y = the call delta on the forward N(d1). At a grid point each input weighs exp(-(x - x0)^2 / (2 hT)) *
+   exp(-(y - y0)^2 / (2 hD)), hT and hD being variances; the point's vol is sum(vega w vol) / sum(vega w) and its
+   coverage sum(w). The functions read their options without changing them, so one options handle may serve
+   concurrent calls; each call is single-threaded and pure, so sessions can be fitted in parallel by the caller.
+   Since 1.4.0. */
+typedef struct ve_surface_options ve_surface_options;
+typedef struct ve_surface ve_surface;
+/* Defaults: admission min_premium 0.01, max_relative_spread 0.5, min_days 7; vol bracket [0.001, 5]; tenors
+   {30, 60, 91, 122, 152, 182, 273, 365} days; deltas 0.10 to 0.90 by 0.05; tenor bandwidth 0.1, delta bandwidth
+   0.01, min coverage 0.5. A setter that refuses its values leaves the handle as it was. */
+VE_API ve_status ve_surface_options_create(ve_surface_options** out);
+/* Finite and >= 0. */
+VE_API ve_status ve_surface_options_set_admission(ve_surface_options* o, double min_premium,
+                                                  double max_relative_spread, double min_days);
+/* 0 < low < high, finite: the vols the admission accepts. */
+VE_API ve_status ve_surface_options_set_vol_bracket(ve_surface_options* o, double low, double high);
+/* At least one tenor (days, finite and > 0) and one delta (in [0, 1]); the arrays are copied. */
+VE_API ve_status ve_surface_options_set_grid(ve_surface_options* o, const double* tenor_days, size_t tenors,
+                                             const double* deltas, size_t delta_count);
+/* Bandwidths finite and > 0 (variances), min_coverage finite and >= 0. */
+VE_API ve_status ve_surface_options_set_kernel(ve_surface_options* o, double tenor_bandwidth, double delta_bandwidth,
+                                               double min_coverage);
+VE_API void ve_surface_options_free(ve_surface_options* o);
+/* Whether each of n quotes of a session enters the surface, and its call delta N(d1) on the forward at its own vol
+   (NaN where refused). options NULL = defaults. A quote is admitted when mid >= min_premium,
+   0 <= spread <= max_relative_spread * mid (spread = ask - bid), days >= min_days, t > 0, strike > 0, vol in the
+   bracket, vega finite and > 0 (any positive scale), and it is out of the money against the forward (a call with
+   K >= F, a put with K < F). A forward that is not finite and > 0 fails the call ("quote 3: ..."), writing nothing;
+   any other bad field, an unknown side included, only refuses its quote. */
+VE_API ve_status ve_surface_admit(const ve_surface_options* options, size_t n, const int32_t* side,
+                                  const double* strike, const double* forward, const double* t, const double* days,
+                                  const double* mid, const double* spread, const double* vol, const double* vega,
+                                  int32_t* admitted, double* call_delta);
+/* The surface of n admitted inputs (days > 0, call delta in [0, 1], vol finite and > 0, vega finite and >= 0, and
+   an id per expiry, used only to count expiries); an invalid input fails the call ("input 2: ...") and *out stays
+   NULL. n = 0 gives a surface with every point null. */
+VE_API ve_status ve_surface_fit(const ve_surface_options* options, size_t n, const double* days,
+                                const double* call_delta, const double* vol, const double* vega,
+                                const int64_t* expiry, ve_surface** out);
+/* Views valid until the surface is freed. The grids hold tenors x deltas values, a row per tenor; a point below the
+   coverage floor, without vega or with a vol that is not finite is NaN. Counts are the inputs and the expiries of
+   weight >= 0.01 at the point. Per tenor, atm = vol(0.50), rr25 = vol(0.25) - vol(0.75) and
+   bf25 = (vol(0.25) + vol(0.75)) / 2 - atm, NaN when a point they need is null or not on the grid. */
+VE_API ve_status ve_surface_vol(const ve_surface* s, const double** data, size_t* len);
+VE_API ve_status ve_surface_coverage(const ve_surface* s, const double** data, size_t* len);
+VE_API ve_status ve_surface_option_counts(const ve_surface* s, const size_t** data, size_t* len);
+VE_API ve_status ve_surface_expiry_counts(const ve_surface* s, const size_t** data, size_t* len);
+VE_API ve_status ve_surface_atm(const ve_surface* s, const double** data, size_t* len);
+VE_API ve_status ve_surface_rr25(const ve_surface* s, const double** data, size_t* len);
+VE_API ve_status ve_surface_bf25(const ve_surface* s, const double** data, size_t* len);
+VE_API ve_status ve_surface_tenor_days(const ve_surface* s, const double** data, size_t* len);
+VE_API ve_status ve_surface_deltas(const ve_surface* s, const double** data, size_t* len);
+VE_API void ve_surface_free(ve_surface* s);
+
 #ifdef __cplusplus
 }
 #endif
