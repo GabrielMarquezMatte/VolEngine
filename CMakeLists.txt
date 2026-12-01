@@ -259,6 +259,7 @@ if(VE_BUILD_TESTS)
         tests/unit/options/admission_test.cpp
         tests/unit/options/black76_test.cpp
         tests/unit/options/implied_vol_test.cpp
+        tests/unit/options/parity_test.cpp
         tests/unit/options/surface_test.cpp
         tests/unit/risk/measures_test.cpp
         tests/unit/sim/philox_test.cpp

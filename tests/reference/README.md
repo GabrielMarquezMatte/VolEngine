@@ -41,6 +41,8 @@ that `python/tests/oracles/test_oracles.py` compares VolEngine against. Conventi
 | `oracle_rugarch_risk.R` | Writes `fixtures/rugarch_risk.json`: per density and confidence, the quantile (the root of the integral of `ddist`, started from `qdist`) and the tail mean `integrate(z * ddist(z), -Inf, q) / p`; run with `Rscript tests/reference/oracle_rugarch_risk.R` |
 | `fixtures/rugarch_risk.json` | Per case `dist`, `skew`, `shape`, `ghlambda` (null where the density has none), `confidence`, `quantile` and `tail_mean`, 15 significant digits |
 | `fixtures/sklearn_cov.json` | Per case `id`, the panel `returns` (T rows of N), `sample`, `ledoit_wolf` and `shrinkage`; the `wide` and `wider` panels are drawn with seed 20261126 |
+| `oracle_datapanel_options.cs` | A .NET 11 file-based app over DataPanel's `DataPanel.Api` project (a checkout beside this repository, see its first lines) that writes `fixtures/datapanel_options.json` and `../unit/options/datapanel_cases.inc` (seed 20261201); run it from the DataPanel checkout, whose `global.json` selects .NET 11: `dotnet run <VolEngine>/tests/reference/oracle_datapanel_options.cs -- <VolEngine> <DataPanel commit>` |
+| `fixtures/datapanel_options.json` | DataPanel's premiums, greeks, implied vols (`reason` 0 ok, 1 expired, 2 below_intrinsic, 3 above_bound, 4 no_convergence; `conditioned` when the vega per unit is at least 1e-3 of the premium), admissions (`call_delta` null when refused) and surfaces (`inputs`, `points` and `tenors` per session; null for a null point); snake_case keys, round-trip doubles |
 
 The files under `data/` and `fixtures/` are generated and committed. The tests read only these files: running
 them needs neither R nor `arch`. Series names are unique across the data files.

@@ -348,6 +348,7 @@ between 0.25 and 0.31. Two planned cases moved, and one is kept as a known diver
 | `arch` | 8.0.0 | Python 3.14.7 (Windows), NumPy 2.5.4, SciPy 1.18.1 |
 | `numpy` and `scikit-learn` | NumPy 2.5.4, scikit-learn 1.9.1 | Python 3.14.7 (Windows) |
 | `rugarch` (risk measures) | 1.5-6 | R 4.6.2 (ucrt, Windows), `jsonlite` 2.0.0 |
+| DataPanel (options) | commit 7de954d | .NET 11.0.100, MathNet.Numerics of that commit |
 
 The variant cases were produced with the same versions, `rugarch` 1.5-6 installed from CRAN on the plan-2b
 machine (Intel Core i7-1365U). There, regenerating the plan-1/2a cases gives bit-identical estimates, ℓ, σ and
@@ -955,6 +956,31 @@ by `oracle_rugarch_risk.R`: for eleven densities (every distribution, two shapes
 off, relative). With that root VaR and ES agree to 1e-12 relative (at most 5e-15 on the quantile and 5.1e-14 on the
 tail mean). `ve_risk_empirical` is compared with `numpy.quantile` and the numpy tail mean in
 `python/tests/risk/test_risk.py`, to 1e-13.
+
+## Options
+
+The options module (`src/options/`: Black-76 on two clocks, its greeks, the implied vol, the surface admission and
+the IvyDB kernel) is compared with DataPanel's C# implementation (`Black76`, `ImpliedVolatility` with
+`OptionModel.BlackScholes`, `SurfaceKernel.Admit`, `SurfaceKernel.Fit`), which it replaces, in
+`tests/unit/options/parity_test.cpp`, on the cases `oracle_datapanel_options.cs` writes to
+`fixtures/datapanel_options.json` and `tests/unit/options/datapanel_cases.inc`:
+
+- 1272 premiums and 1260 sets of greeks: both sides, S/K from 0.5 to 2, t from one session to 3 years, tau = t and
+  tau = 1.45 t, r in {-0.02, 0.1375, 0.5}, vol in {0.05, 0.3, 1.5}, and expired contracts (t <= 0). DataPanel's theta
+  is per session, so the cases use dt = 1/252.
+- 1484 implied vols: a grid at vol 0.01 to 4.0, 1000 random draws (seed 20261201) over t from 0.004 to 4.5 years,
+  r from -0.05 to 0.55 and vol from 0.002 to 4.99, and ten cases of each refusal. Cases within a factor of ten of a
+  threshold of the refusals (the time value against 1e-9 max(S, D K), the premium against those at the ends of the
+  bracket) are left out: a last-digit difference may flip the reason there.
+- 881 admissions (six random sessions, an empty one, one with a single expiry, and one row changed one field at a
+  time so that each rule refuses alone) and the surfaces of the eight sessions on the default grid.
+
+Every value agrees to 1e-12 times max(1, |value|); reasons, admissions and counts exactly. A vol is compared directly
+when the vega per unit at it is at least 1e-3 of the premium (1343 of the 1416 solved cases), and through its premium
+otherwise (|price(vol) - P| <= 1e-12 P), since there one unit in the last place of the premium moves the vol by more
+than 1e-12. N(x) is `std::erfc`, not MathNet's `Erfc`, and Brent's method follows the classic form with MathNet's
+stopping rules: disabling it fails the parity test, so the fixture exercises it. The kernel sorts its inputs by
+expiry like DataPanel, but the order within an expiry may differ, which moves sums in the last place only.
 
 ## Numerical settings
 
