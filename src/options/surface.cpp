@@ -149,11 +149,6 @@ void summarize(Surface& surface, std::size_t tenor, std::span<const double> row,
     surface.bf25[tenor] = ((call25 + put25) / 2.0) - atm;
 }
 
-bool all_finite_positive(const std::vector<double>& values)
-{
-    return std::ranges::all_of(values, [](double v) { return std::isfinite(v) && v > 0.0; });
-}
-
 }
 
 std::vector<double> default_deltas()
@@ -216,7 +211,8 @@ const char* kernel_input_error(const KernelColumns& inputs, std::size_t& index)
 
 const char* kernel_settings_error(const KernelSettings& settings)
 {
-    if (settings.tenor_days.empty() || settings.deltas.empty() || !all_finite_positive(settings.tenor_days))
+    const bool tenors = std::ranges::all_of(settings.tenor_days, [](double v) { return std::isfinite(v) && v > 0.0; });
+    if (settings.tenor_days.empty() || settings.deltas.empty() || !tenors)
     {
         return "the surface grid needs at least one tenor and one delta, every tenor finite and > 0";
     }

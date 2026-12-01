@@ -86,15 +86,6 @@ struct BrentState
     double e;
 };
 
-double sign_of(double magnitude, double direction)
-{
-    if (direction >= 0.0)
-    {
-        return std::abs(magnitude);
-    }
-    return -std::abs(magnitude);
-}
-
 int sign(double value)
 {
     return static_cast<int>(value > 0.0) - static_cast<int>(value < 0.0);
@@ -193,7 +184,7 @@ std::optional<double> brent(F f, double low, double high)
         choose_step(s, tolerance, half);
         s.a = s.b;
         s.fa = s.fb;
-        s.b += std::abs(s.d) > tolerance ? s.d : sign_of(tolerance, half);
+        s.b += std::abs(s.d) > tolerance ? s.d : std::copysign(tolerance, half);
         s.fb = f(s.b);
     }
     return std::nullopt;

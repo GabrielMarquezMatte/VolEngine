@@ -37,12 +37,6 @@ Console.WriteLine($"price {fixture.Prices.Count}, greeks {fixture.Greeks.Count},
     $"admission {fixture.Admissions.Count}, surface sessions {fixture.SessionCount}, inputs {fixture.SurfaceInputs.Count}, " +
     $"points {fixture.SurfacePoints.Count}");
 
-/// <summary>A double as C++ and JSON read it back exactly; null as NaN in C++.</summary>
-static class Number
-{
-    public static string Cpp(double? value) => value is { } v ? v.ToString("R", CultureInfo.InvariantCulture) : "nan";
-}
-
 sealed record PriceCase(int Side, double Spot, double Strike, double T, double Tau, double Rate, double Vol, double Price);
 
 sealed record GreeksCase(int Side, double Spot, double Strike, double T, double Tau, double Rate, double Vol, double Dt,
@@ -108,7 +102,8 @@ sealed class Fixture(string commit)
         return text.ToString();
     }
 
-    private static string N(double? value) => Number.Cpp(value);
+    /// <summary>A double as C++ reads it back exactly; null as NaN.</summary>
+    private static string N(double? value) => value is { } v ? v.ToString("R", CultureInfo.InvariantCulture) : "nan";
 
     private static void Table<T>(StringBuilder text, string type, string name, List<T> rows, Func<T, string> row)
     {
