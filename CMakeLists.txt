@@ -114,8 +114,10 @@ add_library(volengine_core STATIC
     src/model/likelihood/adjoint.cpp
     src/model/parameter_map.cpp
     src/model/start_values.cpp
+    src/options/admission.cpp
     src/options/black76.cpp
     src/options/implied_vol.cpp
+    src/options/surface.cpp
     src/risk/empirical.cpp
     src/risk/parametric.cpp
     src/sim/path.cpp
@@ -254,8 +256,10 @@ if(VE_BUILD_TESTS)
         tests/unit/model/parameter_map_test.cpp
         tests/unit/model/start_values_test.cpp
         tests/unit/optim/lbfgs_test.cpp
+        tests/unit/options/admission_test.cpp
         tests/unit/options/black76_test.cpp
         tests/unit/options/implied_vol_test.cpp
+        tests/unit/options/surface_test.cpp
         tests/unit/risk/measures_test.cpp
         tests/unit/sim/philox_test.cpp
         tests/unit/sim/samplers_test.cpp
