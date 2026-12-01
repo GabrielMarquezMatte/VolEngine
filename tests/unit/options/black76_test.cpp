@@ -133,6 +133,20 @@ TEST(Black76Test, PriceAndVegaFromVolFreeTermsMatchTheSeparateCalls)
     }
 }
 
+TEST(Black76Test, GreeksNeedAPositiveVolTime)
+{
+    const Contract valid{.side = Side::call, .spot = 30.0, .strike = 30.0, .t = 0.5, .tau = 0.7, .rate = 0.1};
+    EXPECT_EQ(ve::options::greeks_error(valid), nullptr);
+    Contract expired = valid;
+    expired.t = 0.0;
+    EXPECT_NE(ve::options::greeks_error(expired), nullptr);
+    expired.t = -1.0;
+    EXPECT_NE(ve::options::greeks_error(expired), nullptr);
+    Contract bad_spot = valid;
+    bad_spot.spot = 0.0;
+    EXPECT_NE(ve::options::greeks_error(bad_spot), nullptr);
+}
+
 TEST(Black76Test, ExpiredPriceIsTheDiscountedPayoff)
 {
     for (const double t : {0.0, -0.1})

@@ -248,6 +248,15 @@ ImpliedVol implied_vol(const Contract& contract, double premium, Bracket bracket
     return refused(IvReason::no_convergence);
 }
 
+const char* premium_error(double premium)
+{
+    if (!std::isfinite(premium))
+    {
+        return "premium must be a finite number";
+    }
+    return nullptr;
+}
+
 const char* bracket_error(Bracket bracket)
 {
     if (!std::isfinite(bracket.low) || !std::isfinite(bracket.high) || bracket.low <= 0.0 || bracket.low >= bracket.high)

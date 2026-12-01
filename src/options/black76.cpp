@@ -173,6 +173,19 @@ const char* contract_error(const Contract& contract)
     return nullptr;
 }
 
+const char* greeks_error(const Contract& contract)
+{
+    if (const char* error = contract_error(contract))
+    {
+        return error;
+    }
+    if (contract.t <= 0.0)
+    {
+        return "the greeks need t > 0";
+    }
+    return nullptr;
+}
+
 const char* vol_error(double vol)
 {
     if (!positive(vol))

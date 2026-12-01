@@ -29,7 +29,11 @@ bool is_out_of_the_money(const Quote& quote)
     {
         return quote.strike >= quote.forward;
     }
-    return quote.strike < quote.forward;
+    if (quote.side == Side::put)
+    {
+        return quote.strike < quote.forward;
+    }
+    return false;
 }
 
 }

@@ -122,6 +122,15 @@ TEST(ImpliedVolTest, CustomBracketIsHonoured)
     expect_refused(ve::options::implied_vol(call, ve::options::price(call, 0.6), narrow), IvReason::no_convergence);
 }
 
+TEST(ImpliedVolTest, PremiumValidation)
+{
+    EXPECT_NE(ve::options::premium_error(std::numeric_limits<double>::quiet_NaN()), nullptr);
+    EXPECT_NE(ve::options::premium_error(std::numeric_limits<double>::infinity()), nullptr);
+    EXPECT_NE(ve::options::premium_error(-std::numeric_limits<double>::infinity()), nullptr);
+    EXPECT_EQ(ve::options::premium_error(0.0), nullptr);
+    EXPECT_EQ(ve::options::premium_error(-1.0), nullptr);
+}
+
 TEST(ImpliedVolTest, BracketValidation)
 {
     const double nan = std::numeric_limits<double>::quiet_NaN();

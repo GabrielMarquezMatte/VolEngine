@@ -148,6 +148,16 @@ TEST(AdmissionTest, DeltaIsTheForwardCallDeltaForBothSides)
     EXPECT_LT(*delta, 1.0);
 }
 
+TEST(AdmissionTest, UnknownSideRefuses)
+{
+    Quote quote = row(Side::put, 28.0);
+    ASSERT_TRUE(admit(quote).has_value());
+    quote.side = static_cast<Side>(7);
+    EXPECT_FALSE(admit(quote).has_value());
+    quote.strike = 32.0;
+    EXPECT_FALSE(admit(quote).has_value());
+}
+
 TEST(AdmissionTest, ForwardValidation)
 {
     EXPECT_NE(ve::options::forward_error(0.0), nullptr);

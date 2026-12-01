@@ -40,6 +40,9 @@ struct ImpliedVol
 // and a valid bracket.
 ImpliedVol implied_vol(const Contract& contract, double premium, Bracket bracket);
 
+// nullptr when the premium is finite (a negative one is refused as below_intrinsic, not an error).
+const char* premium_error(double premium);
+
 // nullptr when 0 < low < high, both finite.
 const char* bracket_error(Bracket bracket);
 
