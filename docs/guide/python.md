@@ -204,19 +204,6 @@ surface = ve.options.fit_surface(KernelInputs(days=days[admitted], call_delta=ca
 print(surface.tenor_days[:2], surface.atm[:2])
 ```
 
-The calls are pure and release the GIL, so many sessions fit in parallel threads:
-
-```python
-from concurrent.futures import ThreadPoolExecutor
-
-sessions = [KernelInputs(days=days[admitted], call_delta=call_delta[admitted], vol=solved.vol[admitted] * scale,
-                         vega=solved.vega_unit[admitted], expiry=days[admitted].astype(np.int64))
-            for scale in (0.9, 1.0, 1.1)]
-with ThreadPoolExecutor() as pool:
-    atm = [s.atm[0] for s in pool.map(ve.options.fit_surface, sessions)]
-print(atm)
-```
-
 ## Cancellation
 
 `fit`, `fit_dcc`, `standard_errors` and `simulate` take a keyword-only `cancel=`, a `Cancel`. Its `cancel()` can be

@@ -653,12 +653,15 @@ NumPy 2.5, .NET 10 (RyuJIT x86-64-v3). The library alone does it in 82 us (`BM_S
 | C# | 94 | 13 (`Parallel.For`) | 25 s serial, 3.5 s parallel |
 | Python | 246 | 359 (`ThreadPoolExecutor(8)`), 106 (`ProcessPoolExecutor(8)`) | 66 s serial, 28 s with 8 processes |
 
-C# adds about 12 us per session to the library. Python adds about 160 us: some 25 ctypes calls per session (three
-batch calls, the options handle and its four setters for both admit and fit, nine view reads), the column dataclasses
-and the masks. That part holds the GIL, so threads run slower than one: the native work is only a third of a session.
-`fit_surface` of an empty session costs 68 us, 61% of it in the nine view copies. A spike that cached the native
-options handle per `SurfaceOptions`, read the views with `ctypes.string_at` and took the data pointer from
-`__array_interface__` moved the session only from 246 to 238 us: the cost is the number of crossings, not one of them.
+C# adds about 12 us per session to the library. Python added about 160 us, measured piece by piece (timeit, no
+profiler): no single call dominates, each numpy or ctypes operation costs about 1 us and a session made some 150 of
+them. Three of them were waste, now fixed: the native options handle was built and freed twice per session (admit and
+fit, 10.6 us each; now built once per `SurfaceOptions` and shared, which the C API allows, with one default instance),
+every view was copied twice (`np.ctypeslib.as_array` then `astype`, 4.4 us each over nine views; now one
+`ctypes.string_at` read in place by `np.frombuffer`), and the columns went through `np.broadcast_arrays` even when they
+already shared one length. `fit_surface` of an empty session went from 68 to 37 us and a whole session from 246 to
+188 us (50 s for the 267 thousand). The rest holds the GIL, so threads stay slower than one thread (269 us/session with
+8): the guide does not recommend them. The Python column is before the fixes.
 
 ## Audit of 2026-11-26: measured and dropped
 

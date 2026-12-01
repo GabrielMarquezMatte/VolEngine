@@ -1,6 +1,7 @@
 """The volatility surface of one session: quote admission and the IvyDB Gaussian kernel."""
 
 import ctypes
+import functools
 from collections.abc import Callable
 from contextlib import ExitStack
 from dataclasses import dataclass
@@ -34,9 +35,13 @@ class SurfaceOptions:
     delta_bandwidth: float = 0.01
     min_coverage: float = 0.5
 
-    def open(self, stack: ExitStack) -> Handle:
-        """A native options handle with these settings, freed when `stack` closes."""
-        handle = stack.enter_context(create_handle(lib.ve_surface_options_create, lib.ve_surface_options_free))
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "tenor_days", tuple(float(days) for days in self.tenor_days))
+        object.__setattr__(self, "deltas", tuple(float(delta) for delta in self.deltas))
+
+    def build(self) -> Handle:
+        """A new native options handle with these settings."""
+        handle = create_handle(lib.ve_surface_options_create, lib.ve_surface_options_free)
         tenors = np.ascontiguousarray(self.tenor_days, dtype=np.float64)
         deltas = np.ascontiguousarray(self.deltas, dtype=np.float64)
         check(lib.ve_surface_options_set_admission(
@@ -47,6 +52,15 @@ class SurfaceOptions:
         check(lib.ve_surface_options_set_kernel(
             handle.pointer, self.tenor_bandwidth, self.delta_bandwidth, self.min_coverage))
         return handle
+
+
+DEFAULT_OPTIONS = SurfaceOptions()
+
+
+@functools.lru_cache(maxsize=16)
+def native_options(options: SurfaceOptions) -> Handle:
+    """The native handle of `options`, built once and shared: the C API only reads it, so concurrent calls may use it."""
+    return options.build()
 
 
 @dataclass(frozen=True)
@@ -111,9 +125,8 @@ def admit(quotes: Quotes, options: SurfaceOptions | None = None) -> tuple[NDArra
     admitted = np.empty(count, dtype=np.int32)
     call_delta = np.empty(count, dtype=np.float64)
     columns = [pointer(np.asarray(getattr(quotes, name))) for name in QUOTE_FIELDS]
-    with ExitStack() as stack:
-        handle = (options or SurfaceOptions()).open(stack)
-        check(lib.ve_surface_admit(handle.pointer, count, *columns, pointer(admitted), pointer(call_delta)))
+    handle = native_options(options or DEFAULT_OPTIONS)
+    check(lib.ve_surface_admit(handle.pointer, count, *columns, pointer(admitted), pointer(call_delta)))
     return admitted.astype(np.bool_), call_delta
 
 
@@ -123,7 +136,8 @@ def _copy(function: Callable[..., int], surface: int, ctype: Any, dtype: Any) ->
     check(function(surface, ctypes.byref(data), ctypes.byref(length)))
     if length.value == 0:
         return np.empty(0, dtype=dtype)
-    return np.ctypeslib.as_array(data, shape=(length.value,)).astype(dtype, copy=True)
+    # string_at copies the view out of the surface; frombuffer reads that copy in place.
+    return np.frombuffer(ctypes.string_at(data, length.value * ctypes.sizeof(ctype)), dtype=dtype)
 
 
 def _read(surface: int) -> Surface:
@@ -147,12 +161,11 @@ def _read(surface: int) -> Surface:
 
 
 def fit_surface(inputs: KernelInputs, options: SurfaceOptions | None = None) -> Surface:
-    """The surface of one session. The native call is pure and releases the GIL, so sessions can be fitted in
-    parallel with a ThreadPoolExecutor."""
+    """The surface of one session."""
     count = int(np.asarray(inputs.days).shape[0])
     columns = [pointer(np.asarray(getattr(inputs, name))) for name in INPUT_FIELDS]
+    handle = native_options(options or DEFAULT_OPTIONS)
     with ExitStack() as stack:
-        handle = (options or SurfaceOptions()).open(stack)
         out = ctypes.c_void_p()
         check(lib.ve_surface_fit(handle.pointer, count, *columns, ctypes.byref(out)))
         assert out.value is not None

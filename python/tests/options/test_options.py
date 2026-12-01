@@ -132,3 +132,13 @@ def test_threads_give_the_same_surfaces() -> None:
         parallel = list(pool.map(ve.options.fit_surface, sessions))
     for one, other in zip(serial, parallel, strict=True):
         assert same(one.vol, other.vol) and same(one.atm, other.atm)
+
+
+def test_surface_options_take_lists_and_are_reused() -> None:
+    options = SurfaceOptions(tenor_days=[30, 90], deltas=[0.25, 0.5, 0.75])
+    inputs = session(7)
+    first = ve.options.fit_surface(inputs, options)
+    again = ve.options.fit_surface(inputs, SurfaceOptions(tenor_days=[30, 90], deltas=[0.25, 0.5, 0.75]))
+    assert first.vol.shape == (2, 3)
+    assert same(first.vol, again.vol)
+    assert options == SurfaceOptions(tenor_days=(30.0, 90.0), deltas=(0.25, 0.5, 0.75))

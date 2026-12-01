@@ -15,11 +15,18 @@ def broadcast(values: dict[str, ArrayLike]) -> dict[str, NDArray[Any]]:
     arrays = [np.asarray(value) for value in values.values()]
     if any(array.ndim > 1 for array in arrays):
         raise ValueError("every column must be a scalar or one-dimensional")
-    shaped = np.broadcast_arrays(*arrays)
     result: dict[str, NDArray[Any]] = {}
-    for name, array in zip(values, shaped, strict=True):
+    for name, array in zip(values, _same_length(arrays), strict=True):
         result[name] = np.ascontiguousarray(array.reshape(-1), dtype=INTEGER_COLUMNS.get(name, np.float64))
     return result
+
+
+def _same_length(arrays: list[NDArray[Any]]) -> list[NDArray[Any]]:
+    """The arrays as they are when they already share one 1-D length (the usual case, and the cheap one), else
+    broadcast."""
+    if all(array.ndim == 1 for array in arrays) and len({array.shape[0] for array in arrays}) == 1:
+        return arrays
+    return list(np.broadcast_arrays(*arrays))
 
 
 def fit_to(value: ArrayLike, count: int, dtype: type[np.generic] = np.float64) -> NDArray[Any]:

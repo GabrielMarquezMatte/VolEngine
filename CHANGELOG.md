@@ -22,7 +22,7 @@ break between 0.x releases.
 - C++: `ve::options` (`price`, `greeks`, `implied_vol`, `admit`, `fit_surface`, `SurfaceOptions`).
 - C#: `OptionPricing` (`Price`, `Greeks`, `ImpliedVol`) and `VolatilitySurface` (`Admit`, `Fit`).
 - Python: `volengine.options` (`price`, `greeks`, `implied_vol`, `admit`, `fit_surface`, `Contracts`, `Quotes`,
-  `KernelInputs`, `SurfaceOptions`); the calls release the GIL, so sessions fit in parallel threads.
+  `KernelInputs`, `SurfaceOptions`).
 
 ## [1.3.1] - 2026-11-26
 
