@@ -633,6 +633,14 @@ the results) is noise next to the fit.
 At these rates DataPanel's initial load (267 thousand sessions, about 27 million inversions) costs about 28 s of one
 core in the library (267k x 105 us), and a night's tens of thousands of options well under a second.
 
+End-of-plan audit (same machine and session, commit `4a72ac8`): `BM_SurfaceSession` 95.9 us, of which the kernel
+alone (`BM_SurfaceKernel`, the 84 admitted inputs) is 23.3 us (24%) and the inversions and admissions the other 76%.
+In the inversion, each Newton step prices the contract and then takes its vega, and both recompute exp(-r tau),
+ln(F/K) and sqrt(t), which do not depend on vol. A throwaway spike that computes them once per inversion and the
+premium and vega from one d1 kept every parity case bit-identical and moved `BM_ImpliedVol` from 586 to 463 us
+(-21%) and `BM_SurfaceSession` from 96 to 79 us (-17%); it was reverted, pending the author's decision. The kernel's
+cost is its 25 exponentials per input (17 deltas and 8 tenors); about 6 s over the 267 thousand sessions, left as is.
+
 ## Audit of 2026-11-26: measured and dropped
 
 Two ideas of a read-only performance audit, each measured with the `gcc-bench` build of the code before
