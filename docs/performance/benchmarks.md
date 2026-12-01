@@ -657,8 +657,8 @@ C# adds about 12 us per session to the library. Python added about 160 us, measu
 profiler): no single call dominates, each numpy or ctypes operation costs about 1 us and a session made some 150 of
 them. Three of them were waste, now fixed: the native options handle was built and freed twice per session (admit and
 fit, 10.6 us each; now built once per `SurfaceOptions` and shared, which the C API allows, with one default instance),
-every view was copied twice (`np.ctypeslib.as_array` then `astype`, 4.4 us each over nine views; now one
-`ctypes.string_at` read in place by `np.frombuffer`), and the columns went through `np.broadcast_arrays` even when they
+every view was copied twice (`np.ctypeslib.as_array` then `astype`, 4.4 us each over nine views; now
+`ctypes.string_at` into a `bytearray` read by `np.frombuffer`, writable), and the columns went through `np.broadcast_arrays` even when they
 already shared one length. `fit_surface` of an empty session went from 68 to 37 us and a whole session from 246 to
 188 us (50 s for the 267 thousand). The rest holds the GIL, so threads stay slower than one thread (269 us/session with
 8): the guide does not recommend them. The Python column is before the fixes.

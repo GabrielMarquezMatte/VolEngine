@@ -136,9 +136,8 @@ def _copy(function: Callable[..., int], surface: int, ctype: Any, dtype: Any) ->
     check(function(surface, ctypes.byref(data), ctypes.byref(length)))
     if length.value == 0:
         return np.empty(0, dtype=dtype)
-    out = np.empty(length.value, dtype=dtype)
-    ctypes.memmove(out.ctypes.data, data, out.nbytes)
-    return out
+    # One copy out of the surface (string_at); the bytearray keeps the array writable, like every other result.
+    return np.frombuffer(bytearray(ctypes.string_at(data, length.value * ctypes.sizeof(ctype))), dtype=dtype)
 
 
 def _read(surface: int) -> Surface:
