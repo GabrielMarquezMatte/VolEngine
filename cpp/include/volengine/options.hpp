@@ -159,8 +159,16 @@ struct SurfaceOptions
     double low = 0.001;
     double high = 5.0;
     std::vector<double> tenor_days{30.0, 60.0, 91.0, 122.0, 152.0, 182.0, 273.0, 365.0};
-    std::vector<double> deltas{0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.45, 0.50,
-                               0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90};
+    // 0.10 to 0.90 by 0.05, computed as k / 20 like the library's grid.
+    std::vector<double> deltas = []
+    {
+        std::vector<double> grid;
+        for (int k = 2; k <= 18; ++k)
+        {
+            grid.push_back(k / 20.0);
+        }
+        return grid;
+    }();
     double tenor_bandwidth = 0.1;
     double delta_bandwidth = 0.01;
     double min_coverage = 0.5;

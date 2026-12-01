@@ -6,17 +6,19 @@ import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
 
-def broadcast(values: dict[str, ArrayLike], integers: tuple[str, ...] = ("side",)) -> dict[str, NDArray[Any]]:
-    """The columns broadcast to one 1-D length (scalars repeat), int32 for `integers` and float64 otherwise; a column
-    that does not broadcast raises ValueError."""
+INTEGER_COLUMNS: dict[str, type[np.generic]] = {"side": np.int32, "expiry": np.int64}
+
+
+def broadcast(values: dict[str, ArrayLike]) -> dict[str, NDArray[Any]]:
+    """The columns broadcast to one 1-D length (scalars repeat), side int32, expiry int64 and the others float64; a
+    column that does not broadcast raises ValueError."""
     arrays = [np.asarray(value) for value in values.values()]
     if any(array.ndim > 1 for array in arrays):
         raise ValueError("every column must be a scalar or one-dimensional")
     shaped = np.broadcast_arrays(*arrays)
     result: dict[str, NDArray[Any]] = {}
     for name, array in zip(values, shaped, strict=True):
-        dtype = np.int32 if name in integers else np.float64
-        result[name] = np.ascontiguousarray(array.reshape(-1), dtype=dtype)
+        result[name] = np.ascontiguousarray(array.reshape(-1), dtype=INTEGER_COLUMNS.get(name, np.float64))
     return result
 
 

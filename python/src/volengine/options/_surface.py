@@ -83,9 +83,7 @@ class KernelInputs:
     expiry: ArrayLike
 
     def __post_init__(self) -> None:
-        columns = broadcast({name: getattr(self, name) for name in INPUT_FIELDS}, integers=())
-        columns["expiry"] = np.ascontiguousarray(np.asarray(self.expiry).reshape(-1), dtype=np.int64)
-        for name, array in columns.items():
+        for name, array in broadcast({name: getattr(self, name) for name in INPUT_FIELDS}).items():
             object.__setattr__(self, name, array)
 
 
