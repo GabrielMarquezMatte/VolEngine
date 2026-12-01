@@ -82,6 +82,7 @@ depends on `dcc` and `dcc` on it for that dispatch only: `dist` <- `dcc/copula` 
 | `src/capi/results/regressor_rows.*` | The checks and copies of the regressors of a horizon, shared by the forecast and the simulation |
 | `src/capi/results/diagnostics_api.cpp` | Diagnostic argument checks and caller-owned result arrays over immutable fits |
 | `src/capi/dcc/` | DCC spec/options, batch fitting, immutable result accessors, lazy covariance cache and deferred standard-error handles; `dcc_forecast_api.cpp` (`ve_dcc_future`, `ve_dcc_forecast`) and `dcc_sim_api.cpp` (`ve_simulate_dcc`, `ve_dcc_sim`) |
+| `src/capi/options/` | `option_api.cpp` (`ve_option_*`: every option is validated before any output is written, the first bad index in the message) and `surface_api.cpp` (`ve_surface_options` setters that keep the old values on a refusal, `ve_surface_admit`, `ve_surface_fit` and the `ve_surface` views) |
 | `src/core/context.hpp`, `context.cpp` | `ve::Context`: the thread pool and thread count |
 | `src/core/spec.hpp` | `ve::Spec` (model, order, distribution, mean, fixed and start values, variance targeting) and `ve::FitConfig` (iterations, tolerance, variance initialization): copyable values |
 | `src/core/panel.hpp` | `ve::PanelView`: a borrowed pointer, T, N, element strides and optional per-series start and length |

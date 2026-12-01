@@ -980,7 +980,10 @@ when the vega per unit at it is at least 1e-3 of the premium (1343 of the 1416 s
 otherwise (|price(vol) - P| <= 1e-12 P), since there one unit in the last place of the premium moves the vol by more
 than 1e-12. N(x) is `std::erfc`, not MathNet's `Erfc`, and Brent's method follows the classic form with MathNet's
 stopping rules: disabling it fails the parity test, so the fixture exercises it. The kernel sorts its inputs by
-expiry like DataPanel, but the order within an expiry may differ, which moves sums in the last place only.
+expiry, and then by every other field, so its sums, and the surface to the last bit, do not depend on the order of the
+inputs; DataPanel's order within an expiry may differ, which moves its sums in the last place only. The Python
+(`python/tests/options/test_options_oracles.py`) and C# (`OptionTests`, `SurfaceTests`) bindings repeat the comparison
+on the JSON fixture with the same tolerances.
 
 ## Numerical settings
 

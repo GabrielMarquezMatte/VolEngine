@@ -8,6 +8,22 @@ From 1.0 the C ABI only grows: a signature or an enum value is never changed or 
 semver major (the Python package and the C++ wrapper refuse a library whose ABI version differs). Before 1.0 it could
 break between 0.x releases.
 
+## [Unreleased]
+
+### Added
+
+- European options and the volatility surface, a module apart from the GARCH stack. `ve_option_price`,
+  `ve_option_greeks` and `ve_option_implied_vol` take a batch as columns: Black-76 on two clocks (`t` for the vol,
+  `tau` for the discount, both the caller's), the greeks with S as the state variable and theta over a step the caller
+  gives, and the implied vol by Newton and Brent with the reason a premium has none (`VE_IV_*`). `ve_surface_admit`
+  and `ve_surface_fit` build one session's surface with the OptionMetrics IvyDB Gaussian kernel on ln(calendar days)
+  by call delta, configured by `ve_surface_options_*` and read through the `ve_surface_*` views. Parity with
+  DataPanel's C# implementation to 1e-12 (`fixtures/datapanel_options.json`).
+- C++: `ve::options` (`price`, `greeks`, `implied_vol`, `admit`, `fit_surface`, `SurfaceOptions`).
+- C#: `OptionPricing` (`Price`, `Greeks`, `ImpliedVol`) and `VolatilitySurface` (`Admit`, `Fit`).
+- Python: `volengine.options` (`price`, `greeks`, `implied_vol`, `admit`, `fit_surface`, `Contracts`, `Quotes`,
+  `KernelInputs`, `SurfaceOptions`); the calls release the GIL, so sessions fit in parallel threads.
+
 ## [1.3.1] - 2026-11-26
 
 ### Fixed

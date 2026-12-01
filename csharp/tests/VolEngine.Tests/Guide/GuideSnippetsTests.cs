@@ -142,6 +142,43 @@ public sealed class GuideSnippetsTests
     }
 
     [Fact]
+    public void Options_and_volatility_surface()
+    {
+        // BEGIN guide: Options and volatility surface
+        // One session: three expiries, nine strikes each; your clocks (sessions / 252, calendar days / 365.25).
+        const double spot = 30.0, rate = 0.1375;
+        double[] days = [.. Enumerable.Repeat(30.0, 9), .. Enumerable.Repeat(60.0, 9), .. Enumerable.Repeat(120.0, 9)];
+        double[] t = [.. days.Select(d => Math.Round(d * 252 / 365.25) / 252)];
+        double[] tau = [.. days.Select(d => d / 365.25)];
+        double[] forward = [.. tau.Select(years => spot * Math.Exp(rate * years))];
+        double[] strike = [.. forward.Select((f, i) => f * (0.8 + (0.05 * (i % 9))))];
+        OptionSide[] side = [.. strike.Select((k, i) => k >= forward[i] ? OptionSide.Call : OptionSide.Put)];
+        var chain = new OptionContracts
+        {
+            Side = side, Spot = [.. days.Select(_ => spot)], Strike = strike, T = t, Tau = tau,
+            Rate = [.. days.Select(_ => rate)],
+        };
+        double[] smile = [.. strike.Select((k, i) => 0.3 + (0.2 * Math.Pow(Math.Log(k / forward[i]), 2)))];
+        double[] mid = [.. OptionPricing.Price(chain, smile).Select(p => Math.Round(p, 2))];
+        ImpliedVols solved = OptionPricing.ImpliedVol(chain, mid);
+        SurfaceAdmission admission = VolatilitySurface.Admit(new SurfaceQuotes
+        {
+            Side = side, Strike = strike, Forward = forward, T = t, Days = days, Mid = mid,
+            Spread = [.. mid.Select(_ => 0.02)], Vol = solved.Vol, Vega = solved.VegaUnit,
+        });
+        int[] kept = [.. Enumerable.Range(0, days.Length).Where(i => admission.Admitted[i])];
+        SurfaceGrid grid = VolatilitySurface.Fit(new SurfaceInputs
+        {
+            Days = [.. kept.Select(i => days[i])], CallDelta = [.. kept.Select(i => admission.CallDelta[i])],
+            Vol = [.. kept.Select(i => solved.Vol[i])], Vega = [.. kept.Select(i => solved.VegaUnit[i])],
+            Expiry = [.. kept.Select(i => (long)days[i])],
+        });
+        Console.WriteLine($"30-day atm {grid.Atm[0]:F4}, rr25 {grid.Rr25[0]:F4}");
+        // END guide
+        Assert.InRange(grid.Atm[0], 0.29, 0.31);
+    }
+
+    [Fact]
     public void Diagnostics()
     {
         using var context = new Context();
