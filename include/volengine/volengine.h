@@ -631,6 +631,46 @@ VE_API ve_status ve_risk_empirical(const ve_panel* returns, const double* weight
 VE_API ve_status ve_risk_parametric(int32_t dist, double skew, double shape, double ghlambda, double mean, double sigma,
                                     double confidence, double* var, double* es);
 
+/* ---- European options (ve_option_*) ----
+   Black-76 on the forward F = S / D, D = exp(-rate tau): call = D [F N(d1) - K N(d2)], put = D [K N(-d2) - F N(-d1)],
+   d1 = [ln(F/K) + vol^2 t / 2] / (vol sqrt(t)), d2 = d1 - vol sqrt(t). Two clocks, both in years and both the
+   caller's: t runs the vol, tau the discount (no calendar convention is assumed). rate is the continuous zero rate to
+   expiry. Each function takes n options as columns of n values (side VE_OPTION_*, spot, strike, t, tau, rate); spot
+   and strike finite and > 0, t and rate finite, tau finite and >= 0. n = 0 is valid and writes nothing (the pointers
+   may then be NULL). Any invalid input fails the whole call with VE_INVALID_ARGUMENT, ve_last_error naming the first
+   bad option ("option 12: ..."), and writes no output. Since 1.4.0. */
+#define VE_OPTION_CALL 0
+#define VE_OPTION_PUT 1
+/* Premiums into out[n], vol finite and > 0. At t <= 0, the limit D max(F - K, 0) or D max(K - F, 0). */
+VE_API ve_status ve_option_price(size_t n, const int32_t* side, const double* spot, const double* strike,
+                                 const double* t, const double* tau, const double* rate, const double* vol,
+                                 double* out);
+/* The greeks with S as the state variable, into out[6 n], greek-major: out[VE_GREEK_x * n + i]. Delta and gamma per
+   unit of S; vega and rho per percentage point (vega_unit per unit of vol); theta over the step dt of t and dtau of
+   tau (finite, >= 0): -(dV/dt) dt - (dV/dtau) dtau. Needs t > 0. */
+#define VE_GREEK_DELTA 0
+#define VE_GREEK_GAMMA 1
+#define VE_GREEK_VEGA 2
+#define VE_GREEK_VEGA_UNIT 3
+#define VE_GREEK_THETA 4
+#define VE_GREEK_RHO 5
+VE_API ve_status ve_option_greeks(size_t n, const int32_t* side, const double* spot, const double* strike,
+                                  const double* t, const double* tau, const double* rate, const double* vol,
+                                  const double* dt, const double* dtau, double* out);
+/* The vol in [low, high] (0 < low < high, finite; 0.001 and 5 are the usual bracket) whose premium is premium[i]
+   (finite), with its vega_unit, or NaN in both and the reason: EXPIRED at t <= 0; BELOW_INTRINSIC under the floor
+   D max(+-(F - K), 0) less 1e-12; ABOVE_BOUND at or over the ceiling (S for a call, D K for a put); NO_CONVERGENCE
+   when the time value is under 1e-9 max(S, D K), the premium is outside the premiums at low and high, or neither
+   Newton nor Brent closes. */
+#define VE_IV_OK 0
+#define VE_IV_EXPIRED 1
+#define VE_IV_BELOW_INTRINSIC 2
+#define VE_IV_ABOVE_BOUND 3
+#define VE_IV_NO_CONVERGENCE 4
+VE_API ve_status ve_option_implied_vol(size_t n, const int32_t* side, const double* spot, const double* strike,
+                                       const double* t, const double* tau, const double* rate, const double* premium,
+                                       double low, double high, double* vol, double* vega_unit, int32_t* reason);
+
 #ifdef __cplusplus
 }
 #endif
