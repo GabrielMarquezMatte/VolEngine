@@ -641,6 +641,25 @@ premium and vega from one d1 kept every parity case bit-identical and moved `BM_
 (-21%) and `BM_SurfaceSession` from 96 to 79 us (-17%). The author accepted it: `vol_free_terms` and `price_and_vega` now serve Newton, and an A/B in one session gave `BM_ImpliedVol` 588 -> 443 us (-25%) with `BM_OptionPrice` (50.7 -> 51.5 us) and `BM_OptionGreeks` (72.4 -> 71.4 us) within noise. The kernel's
 cost is its 25 exponentials per input (17 deltas and 8 tenors); about 6 s over the 267 thousand sessions, left as is.
 
+## Options through the bindings (plan opções B)
+
+One session of 100 options (6 expiries, mids in cents on the smile 0.3 + 0.2 ln(K/F)^2) through the whole pipeline of
+the guides: implied vols, admission, kernel. Best of 3 over 2000 sessions (8000 for the processes), AMD Ryzen 7 5700X
+(8 cores, 16 threads), Windows 10 22H2, library from commit `0339a7b` (MinGW, `gcc-release`), Python 3.14 with
+NumPy 2.5, .NET 10 (RyuJIT x86-64-v3). The library alone does it in 82 us (`BM_SurfaceSession`).
+
+| Binding | Serial (us/session) | Parallel (us/session) | 267 thousand sessions |
+| --- | --- | --- | --- |
+| C# | 94 | 13 (`Parallel.For`) | 25 s serial, 3.5 s parallel |
+| Python | 246 | 359 (`ThreadPoolExecutor(8)`), 106 (`ProcessPoolExecutor(8)`) | 66 s serial, 28 s with 8 processes |
+
+C# adds about 12 us per session to the library. Python adds about 160 us: some 25 ctypes calls per session (three
+batch calls, the options handle and its four setters for both admit and fit, nine view reads), the column dataclasses
+and the masks. That part holds the GIL, so threads run slower than one: the native work is only a third of a session.
+`fit_surface` of an empty session costs 68 us, 61% of it in the nine view copies. A spike that cached the native
+options handle per `SurfaceOptions`, read the views with `ctypes.string_at` and took the data pointer from
+`__array_interface__` moved the session only from 246 to 238 us: the cost is the number of crossings, not one of them.
+
 ## Audit of 2026-11-26: measured and dropped
 
 Two ideas of a read-only performance audit, each measured with the `gcc-bench` build of the code before
