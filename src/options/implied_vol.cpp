@@ -43,9 +43,11 @@ NewtonSearch newton(const Contract& contract, double premium, double vol, Bracke
 {
     double low = bracket.low;
     double high = bracket.high;
+    const VolFreeTerms terms = vol_free_terms(contract);
     for (int iteration = 0; iteration < max_newton_iterations; ++iteration)
     {
-        const double gap = price(contract, vol) - premium;
+        const PriceAndVega at = price_and_vega(contract, terms, vol);
+        const double gap = at.price - premium;
         if (gap == 0.0)
         {
             return NewtonSearch{.vol = vol, .low = vol, .high = vol};
@@ -58,7 +60,7 @@ NewtonSearch newton(const Contract& contract, double premium, double vol, Bracke
         {
             low = vol;
         }
-        const double next = vol - (gap / vega_unit(contract, vol));
+        const double next = vol - (gap / at.vega_unit);
         if (std::abs(next - vol) <= vol_tolerance)
         {
             return NewtonSearch{.vol = next, .low = low, .high = high};

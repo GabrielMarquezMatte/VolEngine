@@ -21,24 +21,44 @@ double normal_pdf(double x)
     return std::exp(-0.5 * x * x) / sqrt_two_pi;
 }
 
-// D, F, d1, d2 and sqrt(t) of one valuation, t > 0.
+double d1_from(double log_moneyness, double spread)
+{
+    return (log_moneyness + (spread * spread / 2.0)) / spread;
+}
+
+// The terms of one valuation, t > 0: those free of vol, and d1 and d2.
 struct Terms
 {
-    double discount;
-    double forward;
+    VolFreeTerms fixed;
     double d1;
     double d2;
-    double sqrt_t;
 };
+
+Terms at(const VolFreeTerms& fixed, double vol)
+{
+    const double spread = vol * fixed.sqrt_t;
+    const double d1 = d1_from(fixed.log_moneyness, spread);
+    return Terms{.fixed = fixed, .d1 = d1, .d2 = d1 - spread};
+}
 
 Terms evaluate(const Contract& contract, double vol)
 {
-    const double d = discount(contract);
-    const double f = contract.spot / d;
-    const double sqrt_t = std::sqrt(contract.t);
-    const double spread = vol * sqrt_t;
-    const double d1 = d1_of(f, contract.strike, spread);
-    return Terms{.discount = d, .forward = f, .d1 = d1, .d2 = d1 - spread, .sqrt_t = sqrt_t};
+    return at(vol_free_terms(contract), vol);
+}
+
+double premium(const Contract& contract, const Terms& terms)
+{
+    const VolFreeTerms& fixed = terms.fixed;
+    if (contract.side == Side::call)
+    {
+        return fixed.discount * ((fixed.forward * normal_cdf(terms.d1)) - (contract.strike * normal_cdf(terms.d2)));
+    }
+    return fixed.discount * ((contract.strike * normal_cdf(-terms.d2)) - (fixed.forward * normal_cdf(-terms.d1)));
+}
+
+double slope(const Contract& contract, const Terms& terms)
+{
+    return contract.spot * normal_pdf(terms.d1) * terms.fixed.sqrt_t;
 }
 
 bool positive(double value)
@@ -69,7 +89,15 @@ double payoff(Side side, double underlying, double strike)
 
 double d1_of(double forward, double strike, double spread)
 {
-    return (std::log(forward / strike) + (spread * spread / 2.0)) / spread;
+    return d1_from(std::log(forward / strike), spread);
+}
+
+VolFreeTerms vol_free_terms(const Contract& contract)
+{
+    const double d = discount(contract);
+    const double f = contract.spot / d;
+    return VolFreeTerms{.discount = d, .forward = f, .sqrt_t = std::sqrt(contract.t),
+                        .log_moneyness = std::log(f / contract.strike)};
 }
 
 double price(const Contract& contract, double vol)
@@ -79,32 +107,31 @@ double price(const Contract& contract, double vol)
         const double d = discount(contract);
         return d * payoff(contract.side, contract.spot / d, contract.strike);
     }
-    const Terms terms = evaluate(contract, vol);
-    if (contract.side == Side::call)
-    {
-        return terms.discount
-             * ((terms.forward * normal_cdf(terms.d1)) - (contract.strike * normal_cdf(terms.d2)));
-    }
-    return terms.discount * ((contract.strike * normal_cdf(-terms.d2)) - (terms.forward * normal_cdf(-terms.d1)));
+    return premium(contract, evaluate(contract, vol));
 }
 
 double vega_unit(const Contract& contract, double vol)
 {
-    const Terms terms = evaluate(contract, vol);
-    return contract.spot * normal_pdf(terms.d1) * terms.sqrt_t;
+    return slope(contract, evaluate(contract, vol));
+}
+
+PriceAndVega price_and_vega(const Contract& contract, const VolFreeTerms& terms, double vol)
+{
+    const Terms valued = at(terms, vol);
+    return PriceAndVega{.price = premium(contract, valued), .vega_unit = slope(contract, valued)};
 }
 
 Greeks greeks(const Contract& contract, double vol, Step step)
 {
     const Terms terms = evaluate(contract, vol);
     const double density = normal_pdf(terms.d1);
-    const double vol_time_decay = contract.spot * density * vol / (2.0 * terms.sqrt_t);
-    const double discounted_strike = contract.strike * terms.discount;
+    const double vol_time_decay = contract.spot * density * vol / (2.0 * terms.fixed.sqrt_t);
+    const double discounted_strike = contract.strike * terms.fixed.discount;
     Greeks greeks{
         .delta = normal_cdf(terms.d1),
-        .gamma = density / (contract.spot * vol * terms.sqrt_t),
-        .vega = contract.spot * density * terms.sqrt_t / 100.0,
-        .vega_unit = contract.spot * density * terms.sqrt_t,
+        .gamma = density / (contract.spot * vol * terms.fixed.sqrt_t),
+        .vega = contract.spot * density * terms.fixed.sqrt_t / 100.0,
+        .vega_unit = contract.spot * density * terms.fixed.sqrt_t,
     };
     double strike_term = discounted_strike * normal_cdf(terms.d2);
     if (contract.side == Side::put)

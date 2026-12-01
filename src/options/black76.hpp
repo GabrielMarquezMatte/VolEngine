@@ -58,6 +58,26 @@ double price(const Contract& contract, double vol);
 // S n(d1) sqrt(t), the slope of the premium in vol; t > 0.
 double vega_unit(const Contract& contract, double vol);
 
+// The terms of a contract that do not depend on vol, for a caller that values it at many vols; t > 0.
+struct VolFreeTerms
+{
+    double discount = 0.0;
+    double forward = 0.0;
+    double sqrt_t = 0.0;
+    double log_moneyness = 0.0;
+};
+
+VolFreeTerms vol_free_terms(const Contract& contract);
+
+struct PriceAndVega
+{
+    double price = 0.0;
+    double vega_unit = 0.0;
+};
+
+// price and vega_unit at vol from one d1, the same numbers as the separate calls; t > 0.
+PriceAndVega price_and_vega(const Contract& contract, const VolFreeTerms& terms, double vol);
+
 // theta = -(dV/dt) dt - (dV/dtau) dtau; t > 0.
 Greeks greeks(const Contract& contract, double vol, Step step);
 

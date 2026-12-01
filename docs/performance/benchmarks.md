@@ -638,7 +638,7 @@ alone (`BM_SurfaceKernel`, the 84 admitted inputs) is 23.3 us (24%) and the inve
 In the inversion, each Newton step prices the contract and then takes its vega, and both recompute exp(-r tau),
 ln(F/K) and sqrt(t), which do not depend on vol. A throwaway spike that computes them once per inversion and the
 premium and vega from one d1 kept every parity case bit-identical and moved `BM_ImpliedVol` from 586 to 463 us
-(-21%) and `BM_SurfaceSession` from 96 to 79 us (-17%); it was reverted, pending the author's decision. The kernel's
+(-21%) and `BM_SurfaceSession` from 96 to 79 us (-17%). The author accepted it: `vol_free_terms` and `price_and_vega` now serve Newton, and an A/B in one session gave `BM_ImpliedVol` 588 -> 443 us (-25%) with `BM_OptionPrice` (50.7 -> 51.5 us) and `BM_OptionGreeks` (72.4 -> 71.4 us) within noise. The kernel's
 cost is its 25 exponentials per input (17 deltas and 8 tenors); about 6 s over the 267 thousand sessions, left as is.
 
 ## Audit of 2026-11-26: measured and dropped

@@ -112,6 +112,27 @@ TEST(Black76Test, GreeksMatchFiniteDifferences)
     }
 }
 
+TEST(Black76Test, PriceAndVegaFromVolFreeTermsMatchTheSeparateCalls)
+{
+    for (const Side side : {Side::call, Side::put})
+    {
+        for (const double strike : {15.0, 29.0, 30.0, 31.0, 60.0})
+        {
+            for (const double rate : {-0.02, 0.0, 0.1375})
+            {
+                const Contract contract = two_clocks(side, strike, 0.3, rate);
+                const auto terms = ve::options::vol_free_terms(contract);
+                for (const double vol : {0.001, 0.3, 5.0})
+                {
+                    const auto both = ve::options::price_and_vega(contract, terms, vol);
+                    EXPECT_EQ(both.price, ve::options::price(contract, vol));
+                    EXPECT_EQ(both.vega_unit, ve::options::vega_unit(contract, vol));
+                }
+            }
+        }
+    }
+}
+
 TEST(Black76Test, ExpiredPriceIsTheDiscountedPayoff)
 {
     for (const double t : {0.0, -0.1})
