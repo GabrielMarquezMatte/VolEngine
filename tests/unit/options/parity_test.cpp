@@ -175,7 +175,8 @@ TEST(ParityTest, Surface)
             expiry.push_back(input.expiry);
         }
         const auto surface = ve::options::fit_surface(
-            ve::options::KernelColumns{.days = days, .call_delta = call_delta, .vol = vol, .vega = vega, .expiry = expiry},
+            ve::options::KernelColumns{
+                .days = days, .call_delta = call_delta, .vol = vol, .vega = vega, .expiry = expiry},
             settings);
         for (const SurfacePointCase& p : surface_points)
         {
@@ -186,8 +187,8 @@ TEST(ParityTest, Surface)
             const auto at = static_cast<std::size_t>(p.tenor) * columns + static_cast<std::size_t>(p.delta);
             EXPECT_TRUE(same_or_null(surface.vol[at], p.vol)) << session << " " << p.tenor << " " << p.delta;
             EXPECT_TRUE(close(surface.coverage[at], p.coverage));
-            EXPECT_EQ(surface.options[at], p.options);
-            EXPECT_EQ(surface.expiries[at], p.expiries);
+            EXPECT_EQ(surface.options[at], static_cast<std::size_t>(p.options));
+            EXPECT_EQ(surface.expiries[at], static_cast<std::size_t>(p.expiries));
         }
         for (const SurfaceTenorCase& s : surface_tenors)
         {

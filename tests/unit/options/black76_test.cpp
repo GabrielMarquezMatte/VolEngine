@@ -93,7 +93,8 @@ TEST(Black76Test, GreeksMatchFiniteDifferences)
             rate_up.rate += 1e-6;
             Contract rate_down = contract;
             rate_down.rate -= 1e-6;
-            const double rho_fd = (ve::options::price(rate_up, vol) - ve::options::price(rate_down, vol)) / 2e-6 / 100.0;
+            const double rho_fd
+                = (ve::options::price(rate_up, vol) - ve::options::price(rate_down, vol)) / 2e-6 / 100.0;
             expect_relative(rho_fd, greeks.rho, 1e-5);
             // theta is linear in the step: a small one makes the central difference exact to O(step^2).
             const Step small{.dt = 1e-5, .dtau = 1.45e-5};

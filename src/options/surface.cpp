@@ -4,6 +4,7 @@
 #include <cmath>
 #include <limits>
 #include <optional>
+#include <tuple>
 
 namespace ve::options
 {
@@ -30,11 +31,12 @@ struct KernelSums
     double coverage = 0.0;
     double weighted_vol = 0.0;
     double weight = 0.0;
-    std::int32_t options = 0;
-    std::int32_t expiries = 0;
+    std::size_t options = 0;
+    std::size_t expiries = 0;
 };
 
-// The inputs on the kernel axes, sorted by expiry so the inputs of one expiry are contiguous.
+// The inputs on the kernel axes, sorted by expiry so the inputs of one expiry are contiguous, and then by every other
+// field, so the order of the sums, and the surface to the last bit, does not depend on the order of the inputs.
 std::vector<Observation> observe(const KernelColumns& inputs)
 {
     std::vector<Observation> observations(inputs.days.size());
@@ -43,7 +45,12 @@ std::vector<Observation> observe(const KernelColumns& inputs)
         observations[i] = Observation{.log_days = std::log(inputs.days[i]), .call_delta = inputs.call_delta[i],
                                       .vol = inputs.vol[i], .vega = inputs.vega[i], .expiry = inputs.expiry[i]};
     }
-    std::ranges::sort(observations, {}, &Observation::expiry);
+    std::ranges::sort(observations,
+                      [](const Observation& a, const Observation& b)
+                      {
+                          return std::tie(a.expiry, a.call_delta, a.log_days, a.vol, a.vega)
+                               < std::tie(b.expiry, b.call_delta, b.log_days, b.vol, b.vega);
+                      });
     return observations;
 }
 
@@ -170,7 +177,7 @@ Surface fit_surface(const KernelColumns& inputs, const KernelSettings& settings)
     std::vector<double> by_tenor(count);
     const std::size_t points = settings.tenor_days.size() * columns;
     Surface surface{.vol = std::vector<double>(points), .coverage = std::vector<double>(points),
-                    .options = std::vector<std::int32_t>(points), .expiries = std::vector<std::int32_t>(points),
+                    .options = std::vector<std::size_t>(points), .expiries = std::vector<std::size_t>(points),
                     .atm = std::vector<double>(settings.tenor_days.size()),
                     .rr25 = std::vector<double>(settings.tenor_days.size()),
                     .bf25 = std::vector<double>(settings.tenor_days.size())};
@@ -194,7 +201,14 @@ Surface fit_surface(const KernelColumns& inputs, const KernelSettings& settings)
 
 const char* kernel_input_error(const KernelColumns& inputs, std::size_t& index)
 {
-    for (index = 0; index < inputs.days.size(); ++index)
+    const std::size_t count = inputs.days.size();
+    index = 0;
+    if (inputs.call_delta.size() != count || inputs.vol.size() != count || inputs.vega.size() != count
+        || inputs.expiry.size() != count)
+    {
+        return "the surface input columns must have the same length";
+    }
+    for (index = 0; index < count; ++index)
     {
         const bool valid = std::isfinite(inputs.days[index]) && inputs.days[index] > 0.0
                         && inputs.call_delta[index] >= 0.0 && inputs.call_delta[index] <= 1.0

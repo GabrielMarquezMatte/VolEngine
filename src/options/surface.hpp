@@ -40,8 +40,8 @@ struct Surface
 {
     std::vector<double> vol;
     std::vector<double> coverage;
-    std::vector<std::int32_t> options;
-    std::vector<std::int32_t> expiries;
+    std::vector<std::size_t> options;
+    std::vector<std::size_t> expiries;
     std::vector<double> atm;
     std::vector<double> rr25;
     std::vector<double> bf25;

@@ -18,7 +18,8 @@ bool is_tight(const Quote& quote, const AdmissionLimits& limits)
 
 bool is_priced(const Quote& quote, const AdmissionRules& rules)
 {
-    return std::isfinite(quote.days) && quote.days >= rules.limits.min_days && quote.t > 0.0 && std::isfinite(quote.t) && quote.strike > 0.0
+    return std::isfinite(quote.days) && quote.days >= rules.limits.min_days && quote.t > 0.0 && std::isfinite(quote.t)
+        && quote.strike > 0.0
         && std::isfinite(quote.strike) && quote.vol >= rules.bracket.low && quote.vol <= rules.bracket.high
         && quote.vega > 0.0 && std::isfinite(quote.vega);
 }

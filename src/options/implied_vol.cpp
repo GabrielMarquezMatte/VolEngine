@@ -259,7 +259,8 @@ const char* premium_error(double premium)
 
 const char* bracket_error(Bracket bracket)
 {
-    if (!std::isfinite(bracket.low) || !std::isfinite(bracket.high) || bracket.low <= 0.0 || bracket.low >= bracket.high)
+    if (!std::isfinite(bracket.low) || !std::isfinite(bracket.high) || bracket.low <= 0.0
+        || bracket.low >= bracket.high)
     {
         return "the vol bracket must be finite with 0 < low < high";
     }

@@ -100,7 +100,8 @@ TEST(SurfaceTest, GridIsEveryTenorByEveryDelta)
 TEST(SurfaceTest, FlatVolGivesFlatGrid)
 {
     const KernelSettings settings = narrow();
-    const Surface surface = ve::options::fit_surface(chain(expiry_days, [](double) { return 0.25; }).columns(), settings);
+    const Chain flat = chain(expiry_days, [](double) { return 0.25; });
+    const Surface surface = ve::options::fit_surface(flat.columns(), settings);
     int covered = 0;
     for (const double vol : surface.vol)
     {
@@ -119,8 +120,8 @@ TEST(SurfaceTest, FlatVolGivesFlatGrid)
         EXPECT_NEAR(surface.rr25[row], 0.0, 1e-12);
         EXPECT_NEAR(surface.bf25[row], 0.0, 1e-12);
     }
-    EXPECT_EQ(surface.expiries[index_of(settings, 60, 0.50)], 2);
-    EXPECT_EQ(surface.expiries[index_of(settings, 122, 0.50)], 1);
+    EXPECT_EQ(surface.expiries[index_of(settings, 60, 0.50)], 2U);
+    EXPECT_EQ(surface.expiries[index_of(settings, 122, 0.50)], 1U);
 }
 
 TEST(SurfaceTest, InputOrderDoesNotChangeTheSurface)
@@ -172,7 +173,8 @@ TEST(SurfaceTest, LinearSkewIsRecovered)
 TEST(SurfaceTest, FarTenorIsNull)
 {
     const KernelSettings settings = narrow();
-    const Surface surface = ve::options::fit_surface(chain({25, 40, 60}, [](double) { return 0.25; }).columns(), settings);
+    const Chain flat = chain({25, 40, 60}, [](double) { return 0.25; });
+    const Surface surface = ve::options::fit_surface(flat.columns(), settings);
     const std::size_t far = tenor_index(settings, 365);
     for (std::size_t column = 0; column < settings.deltas.size(); ++column)
     {
@@ -215,11 +217,11 @@ TEST(SurfaceTest, CoverageCountsOnlyRelevantWeights)
     const double weighted_vol = (1.0 * 0.20) + (3.0 * neighbour * 0.40) + (2.0 * far_tenor * 0.60);
     const double weight = 1.0 + (3.0 * neighbour) + (2.0 * far_tenor);
     EXPECT_NEAR(surface.vol[point], weighted_vol / weight, 1e-12);
-    EXPECT_EQ(surface.options[point], 2);
-    EXPECT_EQ(surface.expiries[point], 1);
+    EXPECT_EQ(surface.options[point], 2U);
+    EXPECT_EQ(surface.expiries[point], 1U);
     const std::size_t later = index_of(settings, 60, 0.50);
-    EXPECT_EQ(surface.options[later], 1);
-    EXPECT_EQ(surface.expiries[later], 1);
+    EXPECT_EQ(surface.options[later], 1U);
+    EXPECT_EQ(surface.expiries[later], 1U);
 }
 
 TEST(SurfaceTest, CoverageAgainstTheFloor)
@@ -231,7 +233,7 @@ TEST(SurfaceTest, CoverageAgainstTheFloor)
     const std::size_t point = index_of(above, 30, 0.50);
     EXPECT_NEAR(below_floor.coverage[point], 1.0, 1e-12);
     EXPECT_TRUE(std::isnan(below_floor.vol[point]));
-    EXPECT_EQ(below_floor.options[point], 1);
+    EXPECT_EQ(below_floor.options[point], 1U);
 
     const Surface at_floor = ve::options::fit_surface(inputs.columns(), narrow(1.0));
     EXPECT_EQ(at_floor.coverage[point], 1.0);
@@ -256,8 +258,8 @@ TEST(SurfaceTest, EmptyInputGivesNullGrid)
     ASSERT_EQ(surface.vol.size(), 8U * 17U);
     EXPECT_TRUE(std::ranges::all_of(surface.vol, [](double v) { return std::isnan(v); }));
     EXPECT_TRUE(std::ranges::all_of(surface.coverage, [](double c) { return c == 0.0; }));
-    EXPECT_TRUE(std::ranges::all_of(surface.options, [](std::int32_t n) { return n == 0; }));
-    EXPECT_TRUE(std::ranges::all_of(surface.expiries, [](std::int32_t n) { return n == 0; }));
+    EXPECT_TRUE(std::ranges::all_of(surface.options, [](std::size_t n) { return n == 0; }));
+    EXPECT_TRUE(std::ranges::all_of(surface.expiries, [](std::size_t n) { return n == 0; }));
     ASSERT_EQ(surface.atm.size(), 8U);
     for (const auto* summary : {&surface.atm, &surface.rr25, &surface.bf25})
     {
@@ -326,7 +328,8 @@ TEST(SurfaceTest, SummaryWithoutItsDeltasIsNull)
 {
     KernelSettings settings = narrow();
     settings.deltas = {0.1, 0.5, 0.9};
-    const Surface surface = ve::options::fit_surface(chain(expiry_days, [](double) { return 0.25; }).columns(), settings);
+    const Chain flat = chain(expiry_days, [](double) { return 0.25; });
+    const Surface surface = ve::options::fit_surface(flat.columns(), settings);
     const std::size_t row = tenor_index(settings, 30);
     EXPECT_NEAR(surface.atm[row], 0.25, 1e-12);
     EXPECT_TRUE(std::isnan(surface.rr25[row]));
@@ -343,6 +346,63 @@ TEST(SurfaceTest, UnderflowedCoverageIsNull)
     const std::size_t point = index_of(settings, 365, 0.50);
     EXPECT_EQ(surface.coverage[point], 0.0);
     EXPECT_TRUE(std::isnan(surface.vol[point]));
+}
+
+// 12 expiries x 25 deltas, each point twice with the same delta and different vols, so the order within an expiry
+// matters to the sums unless the kernel orders its inputs completely.
+Chain twin_chain()
+{
+    Chain inputs;
+    for (int expiry = 0; expiry < 12; ++expiry)
+    {
+        const double days = 20.0 + (30.0 * expiry);
+        for (int step = 0; step < 25; ++step)
+        {
+            const double delta = 0.04 + (0.038 * step);
+            inputs.add(days, delta, 0.2 + (0.01 * step) + (0.003 * expiry), 0.1 + (0.001 * step));
+            inputs.add(days, delta, 0.21 + (0.01 * step) + (0.003 * expiry), 0.1 + (0.002 * step));
+        }
+    }
+    return inputs;
+}
+
+TEST(SurfaceTest, OutputIsBitwiseIndependentOfInputOrder)
+{
+    const KernelSettings settings;
+    const Chain sorted = twin_chain();
+    const Surface reference = ve::options::fit_surface(sorted.columns(), settings);
+    for (const std::size_t stride : {7U, 37U, 101U, 149U, 299U})
+    {
+        Chain shuffled;
+        for (std::size_t i = 0; i < sorted.days.size(); ++i)
+        {
+            const std::size_t j = (i * stride) % sorted.days.size();
+            shuffled.add(sorted.days[j], sorted.call_delta[j], sorted.vol[j], sorted.vega[j]);
+        }
+        const Surface again = ve::options::fit_surface(shuffled.columns(), settings);
+        for (std::size_t i = 0; i < reference.vol.size(); ++i)
+        {
+            EXPECT_EQ(std::isnan(reference.vol[i]), std::isnan(again.vol[i]));
+            if (!std::isnan(reference.vol[i]))
+            {
+                EXPECT_EQ(reference.vol[i], again.vol[i]) << "stride " << stride << " point " << i;
+            }
+            EXPECT_EQ(reference.coverage[i], again.coverage[i]);
+        }
+        EXPECT_EQ(reference.options, again.options);
+        EXPECT_EQ(reference.expiries, again.expiries);
+    }
+}
+
+TEST(SurfaceTest, ColumnsOfDifferentLengthAreRefused)
+{
+    Chain inputs;
+    inputs.add(30, 0.5, 0.2, 1.0);
+    inputs.add(60, 0.5, 0.2, 1.0);
+    inputs.vega.pop_back();
+    std::size_t index = 99;
+    EXPECT_NE(ve::options::kernel_input_error(inputs.columns(), index), nullptr);
+    EXPECT_EQ(index, 0U);
 }
 
 }

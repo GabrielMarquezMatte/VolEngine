@@ -41,7 +41,8 @@ struct Quote
 // The call delta on the forward, N(d1) at the quote's own vol, when the quote is admitted: mid >= min_premium,
 // 0 <= spread <= max_relative_spread * mid, days >= min_days, t > 0, strike > 0, vol in the bracket, vega finite and
 // positive, and out of the money against the forward (a call with K >= F, a put with K < F; an unknown side never). A
-// field that is not finite refuses the quote. Requires forward_error(quote.forward) == nullptr.
+// field that is not finite refuses the quote. Requires forward_error(quote.forward) == nullptr and
+// bracket_error(rules.bracket) == nullptr.
 std::optional<double> admit(const Quote& quote, const AdmissionRules& rules);
 
 // nullptr when the forward is finite and positive.
