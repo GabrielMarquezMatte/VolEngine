@@ -9,6 +9,8 @@
 #include <cmath>
 #include <limits>
 #include <numbers>
+#include <optional>
+#include <utility>
 #include <vector>
 
 namespace ve::risk
@@ -107,17 +109,16 @@ double piece_integral(const F& integrand, double lower, double upper)
     return boost::math::quadrature::tanh_sinh<double>().integrate(integrand, lower, upper, kTolerance);
 }
 
-// The integral of z f(z) over (-inf, q], cut at 0, at the density's kink (ged and the Fernandez-Steel densities) and
-// across its narrow peak (nig and ghyp) where they lie below q: exp-sinh on the half line, tanh-sinh on each finite
-// piece, so no rule straddles a kink or steps over a peak.
-double tail_integral(const dist::Density<double>& density, double q)
+// The integral of (location + x) f(x) over x in (-inf, last], split at the cuts below last: exp-sinh on the half line,
+// tanh-sinh on each finite piece.
+double split_integral(const dist::Density<double>& density, double location, std::vector<double> cuts, double last)
 {
-    const auto integrand = [&density](double z) { return z * std::exp(dist::log_density(density, z)); };
-    std::vector<double> cuts = dist::narrow_peak_points(density);
-    cuts.insert(cuts.end(), {0.0, dist::density_kink(density), q});
+    const auto integrand = [&density, location](double x)
+    { return (location + x) * std::exp(dist::log_density(density, x)); };
+    cuts.push_back(last);
     for (double& cut : cuts)
     {
-        cut = std::min(cut, q);
+        cut = std::min(cut, last);
     }
     std::ranges::sort(cuts);
     double integral = boost::math::quadrature::exp_sinh<double>().integrate(
@@ -127,6 +128,18 @@ double tail_integral(const dist::Density<double>& density, double q)
         integral += piece_integral(integrand, cuts[k - 1], cuts[k]);
     }
     return integral;
+}
+
+// The integral of z f(z) over (-inf, q], split at z = 0, at the density's kink (ged and the Fernandez-Steel densities)
+// and across its narrow peak (nig and ghyp), so that no rule straddles a kink or steps over a peak.
+double tail_integral(const dist::Density<double>& density, double q)
+{
+    if (std::optional<dist::NarrowPeak> peak = dist::narrow_peak(density))
+    {
+        peak->cuts.push_back(-peak->location);
+        return split_integral(peak->centered, peak->location, std::move(peak->cuts), q - peak->location);
+    }
+    return split_integral(density, 0.0, {0.0, dist::density_kink(density)}, q);
 }
 
 // The tail mean at a quantile q already solved: nig and ghyp solve it by root finding, so it is solved once.

@@ -3,6 +3,7 @@
 #include "dist/densities.hpp"
 
 #include <cstddef>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -18,10 +19,18 @@ std::vector<double> sorted_cdf(Dist dist, const ShapeParameters<double>& paramet
 // Python surface.
 double quantile(Dist dist, const ShapeParameters<double>& parameters, double u);
 
-// Where to split an integral of a nig or ghyp density whose peak is too narrow for equal pieces (delta below 1 / 1024):
-// the location and the points at delta 2^k on each side of it, out to a distance of 1, increasing. Empty for any other
-// density.
-std::vector<double> narrow_peak_points(const Density<double>& density);
+// A nig or ghyp density whose peak is too narrow for equal pieces (delta below 1 / 1024), or even for the doubles next
+// to its location: the density of z - location, and where to split its integrals, at 0 and at the points delta 2^k on
+// each side out to a distance of 1, increasing.
+struct NarrowPeak
+{
+    double location;
+    Density<double> centered;
+    std::vector<double> cuts;
+};
+
+// Empty for any other density.
+std::optional<NarrowPeak> narrow_peak(const Density<double>& density);
 
 namespace detail
 {

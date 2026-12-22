@@ -19,6 +19,7 @@
 #include <vector>
 #include <limits>
 #include <numbers>
+#include <optional>
 
 namespace ve::dist
 {
@@ -139,17 +140,19 @@ double short_integral(const detail::DensityIntegrand<double>& integrand, double 
 constexpr double kMaxPieces = 1024.0;
 
 // int over [lower, upper] in pieces that double in width away from the peak.
-double narrow_peak_integral(const detail::DensityIntegrand<double>& integrand, double lower, double upper)
+double narrow_peak_integral(const NarrowPeak& peak, double lower, double upper)
 {
+    const detail::DensityIntegrand<double> integrand{peak.centered};
+    const double last = upper - peak.location;
     double sum = 0.0;
-    double start = lower;
-    for (double point : narrow_peak_points(integrand.density))
+    double start = lower - peak.location;
+    for (double cut : peak.cuts)
     {
-        double end = std::clamp(point, start, upper);
+        double end = std::clamp(cut, start, last);
         sum += detail::segment_integral(integrand, start, end);
         start = end;
     }
-    return sum + detail::segment_integral(integrand, start, upper);
+    return sum + detail::segment_integral(integrand, start, last);
 }
 
 // int over [lower, upper] in pieces no wider than the density scale (at most kMaxPieces of them), or doubling away from
@@ -165,9 +168,9 @@ double integrate_segment(const detail::DensityIntegrand<double>& integrand, doub
     {
         return short_integral(integrand, lower, upper);
     }
-    if (scale * kMaxPieces < 1.0)
+    if (std::optional<NarrowPeak> peak = narrow_peak(integrand.density))
     {
-        return narrow_peak_integral(integrand, lower, upper);
+        return narrow_peak_integral(*peak, lower, upper);
     }
     double pieces = std::min(kMaxPieces, std::ceil((upper - lower) / scale));
     double width = (upper - lower) / pieces;
@@ -189,9 +192,19 @@ double central_cdf(const detail::DensityIntegrand<double>& integrand, double bel
     return below_zero + integrate_segment(integrand, 0.0, z);
 }
 
+// The mass below 0. The breakpoints of below_zero_quadrature resolve a peak in z, so not one too narrow for that.
+double below_zero_mass(const detail::DensityIntegrand<double>& integrand)
+{
+    if (std::optional<NarrowPeak> peak = narrow_peak(integrand.density))
+    {
+        return detail::power_tail_integral(integrand, 0.0, -1.0, 1.0) + narrow_peak_integral(*peak, -1.0, 0.0);
+    }
+    return detail::below_zero_quadrature(integrand, detail::TailMaps<double>{});
+}
+
 double central_cdf(const detail::DensityIntegrand<double>& integrand, double z)
 {
-    return central_cdf(integrand, detail::below_zero_quadrature(integrand, detail::TailMaps<double>{}), z);
+    return central_cdf(integrand, below_zero_mass(integrand), z);
 }
 
 // Beyond |z| = 1 the tail integral, scaled so that it meets the central integral at +-1: the two quadratures differ
@@ -214,7 +227,7 @@ double quadrature_cdf(const detail::DensityIntegrand<double>& integrand, double 
 
 detail::CdfConstants cdf_constants(const detail::DensityIntegrand<double>& integrand)
 {
-    double below_zero = detail::below_zero_quadrature(integrand, detail::TailMaps<double>{});
+    double below_zero = below_zero_mass(integrand);
     double lower_tail = detail::power_tail_integral(integrand, 0.0, -1.0, 1.0);
     double upper_tail = detail::power_tail_integral(integrand, 0.0, 1.0, 1.0);
     return {below_zero, central_cdf(integrand, below_zero, -1.0) / lower_tail,
@@ -355,22 +368,24 @@ double solved_quantile(const detail::DensityIntegrand<double>& integrand, double
 
 }
 
-std::vector<double> narrow_peak_points(const Density<double>& density)
+std::optional<NarrowPeak> narrow_peak(const Density<double>& density)
 {
-    std::vector<double> points;
+    std::optional<NarrowPeak> peak;
     const auto* hyperbolic = std::get_if<HyperbolicLogDensity<double>>(&density);
     if (hyperbolic == nullptr || !(hyperbolic->delta * kMaxPieces < 1.0))
     {
-        return points;
+        return peak;
     }
-    points.push_back(hyperbolic->location);
+    HyperbolicLogDensity<double> centered = *hyperbolic;
+    centered.location = 0.0;
+    peak.emplace(hyperbolic->location, centered, std::vector<double>{0.0});
     for (double distance = hyperbolic->delta; distance < 1.0; distance *= 2.0)
     {
-        points.push_back(hyperbolic->location - distance);
-        points.push_back(hyperbolic->location + distance);
+        peak->cuts.push_back(-distance);
+        peak->cuts.push_back(distance);
     }
-    std::ranges::sort(points);
-    return points;
+    std::ranges::sort(peak->cuts);
+    return peak;
 }
 
 double cdf(Dist dist, const ShapeParameters<double>& parameters, double z)
