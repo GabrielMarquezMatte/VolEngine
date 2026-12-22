@@ -15,7 +15,7 @@ break between 0.x releases.
 - `ve_option_price` and `ve_option_greeks` refuse a contract whose premium or greek overflows with
   `VE_INVALID_ARGUMENT`, naming the option and writing nothing. They returned `VE_OK` with NaN, infinity or a finite
   wrong number (a call of 0 when `vol^2 t` overflowed, where the limit is S), so a batch with such a contract, accepted
-  before, now fails. Every result that was right keeps its bits.
+  before, now fails. Every result still accepted keeps its bits.
 - `ve_option_price` returns the limit `D max(F - K, 0)` or `D max(K - F, 0)` when `vol sqrt(t)` underflows to zero,
   where it returned NaN at the money.
 - `ve_surface_admit` refuses a quote whose delta is undefined (K = F with `vol sqrt(t)` underflowing to zero); it

@@ -24,7 +24,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        preset: [ gcc-asan, gcc-tsan ]
+        include:
+          - preset: gcc-asan
+            symbol: __asan_init
+          - preset: gcc-tsan
+            symbol: __tsan_init
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -44,6 +48,14 @@ jobs:
 
       - name: Build
         run: cmake --build --preset ${{ matrix.preset }} --target volengine_tests
+
+      # Without this a preset that stopped instrumenting would stay green.
+      - name: Check that the library and the tests are instrumented
+        run: |
+          for file in libvolengine.so volengine_tests; do
+            nm -D "build/${{ matrix.preset }}/$file" > symbols.txt
+            grep -w ${{ matrix.symbol }} symbols.txt
+          done
 
       - name: Test
         run: bash scripts/run_test_shards.sh build/${{ matrix.preset }}/volengine_tests 4

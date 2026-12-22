@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs a GoogleTest binary as N parallel shards: run_test_shards.sh <binary> <shards>.
-# Prints the whole log of a shard that fails and the summary of the others; exits 1 when any shard fails.
+# Prints the whole log of a shard that fails and the summary of the others. Exits 1 when a shard fails or ends without
+# its summary, or when no test ran at all.
 set -uo pipefail
 
 if [ "$#" -ne 2 ] || [ ! -x "$1" ] || ! [[ "$2" =~ ^[1-9][0-9]*$ ]]; then
@@ -19,15 +20,22 @@ for ((shard = 0; shard < shards; ++shard)); do
 done
 
 failed=0
+total=0
 for ((shard = 0; shard < shards; ++shard)); do
     status=0
     wait "${pids[$shard]}" || status=$?
-    if [ "$status" -ne 0 ]; then
+    passed=$(sed -nE 's/^\[  PASSED  \] ([0-9]+) tests?\..*/\1/p' "$logs/$shard")
+    if [ "$status" -ne 0 ] || [ -z "$passed" ]; then
         failed=1
         echo "shard $shard: exit $status"
         cat "$logs/$shard"
         continue
     fi
-    echo "shard $shard: $(grep -E '^\[  PASSED  \]' "$logs/$shard")"
+    echo "shard $shard: $passed passed"
+    total=$((total + passed))
 done
+if [ "$total" -eq 0 ]; then
+    echo "no test passed"
+    failed=1
+fi
 exit "$failed"

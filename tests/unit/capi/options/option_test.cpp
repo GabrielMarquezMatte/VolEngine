@@ -221,6 +221,16 @@ TEST(CapiOptionPricing, ExpiredPutWithAVanishingDiscountIsZero)
     EXPECT_EQ(out[0], 0.0);
 }
 
+TEST(CapiOptionPricing, ExpiredPutWithAnInfiniteDiscountIsRefused)
+{
+    Batch batch;
+    batch.add(VE_OPTION_PUT, 36.0, 0.0, -1000.0);
+    batch.tau[0] = 50.0;
+    std::vector<double> out(1, kUntouched);
+    EXPECT_EQ(price(batch, {0.35}, out), VE_INVALID_ARGUMENT);
+    EXPECT_EQ(out[0], kUntouched);
+}
+
 TEST(CapiOptionPricing, ImpliedVolKeepsTheColumnBesideAnOverflow)
 {
     Batch batch = six();

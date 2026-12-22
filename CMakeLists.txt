@@ -42,7 +42,7 @@ if(NOT MSVC)
     set(VE_FLOAT_FLAGS -ffp-contract=off)
 endif()
 
-# Before the dependencies, so that Highway and GoogleTest are instrumented too. A finding aborts the program.
+# Before the dependencies, so that Highway and GoogleTest are instrumented too. ASan and UBSan stop at the first finding.
 set(VE_SANITIZE "" CACHE STRING "Sanitizer of the whole build: empty, address (with undefined) or thread")
 set_property(CACHE VE_SANITIZE PROPERTY STRINGS "" address thread)
 if(VE_SANITIZE)
@@ -309,6 +309,10 @@ if(VE_BUILD_TESTS)
         COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/scripts/abi_contract.py check)
     add_test(NAME abi_contract_unit
         COMMAND Python3::Interpreter -m unittest discover -s ${CMAKE_SOURCE_DIR}/tests/abi)
+    if(UNIX)
+        add_test(NAME test_shards_unit
+            COMMAND Python3::Interpreter -m unittest discover -s ${CMAKE_SOURCE_DIR}/tests/scripts)
+    endif()
 endif()
 
 if(VE_BUILD_BENCHMARKS)

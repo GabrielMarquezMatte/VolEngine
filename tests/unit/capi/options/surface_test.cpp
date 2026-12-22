@@ -186,6 +186,21 @@ ve_status admit(const ve_surface_options* options, const Quotes& q, std::vector<
                             admitted.data(), delta.data());
 }
 
+// K = F and vol sqrt(t) underflowing to 0: the delta is 0 / 0.
+TEST(CapiSurface, AdmitRefusesAnUndefinedDelta)
+{
+    const Options options = make_options();
+    ASSERT_EQ(ve_surface_options_set_vol_bracket(options.get(), 1e-300, 5.0), VE_OK);
+    Quotes quotes;
+    quotes.strike[0] = 30.0;
+    quotes.t[0] = 1e-300;
+    quotes.vol[0] = 1e-300;
+    std::vector<std::int32_t> admitted(3, 9);
+    std::vector<double> delta(3, kUntouched);
+    ASSERT_EQ(admit(options.get(), quotes, admitted, delta), VE_OK);
+    EXPECT_EQ(admitted, (std::vector<std::int32_t>{0, 0, 1}));
+}
+
 TEST(CapiSurface, AdmitMatchesTheCore)
 {
     const Quotes quotes;

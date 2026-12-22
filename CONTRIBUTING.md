@@ -34,8 +34,8 @@ The MinGW build links `libstdc++`, `libgcc` and `winpthread` statically, so a Wi
 ## Sanitizers (Linux)
 
 Two presets run the whole core, dependencies included, with the assertions on: `gcc-asan` (AddressSanitizer and
-UndefinedBehaviorSanitizer) and `gcc-tsan` (ThreadSanitizer). MinGW has neither, so on Windows use WSL. A finding aborts
-the test that hit it.
+UndefinedBehaviorSanitizer) and `gcc-tsan` (ThreadSanitizer). MinGW has neither, so on Windows use WSL. ASan and
+UBSan stop the run at the first finding; TSan reports each race and fails at the end.
 
 ```
 cmake --preset gcc-asan && cmake --build --preset gcc-asan --target volengine_tests
@@ -44,7 +44,7 @@ bash scripts/run_test_shards.sh build/gcc-asan/volengine_tests 4    # 4 parallel
 
 ThreadSanitizer may stop at start with "unexpected memory mapping", during the build too, since the build lists the
 tests; `sudo sysctl vm.mmap_rnd_bits=28` fixes it. The `Verification` workflow runs both presets on every push to
-`develop` and on pull requests.
+`develop` and on pull requests to `main`.
 
 ## Benchmarks
 
