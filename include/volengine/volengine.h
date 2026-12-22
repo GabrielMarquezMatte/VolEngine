@@ -548,7 +548,8 @@ VE_API void ve_dcc_fit_free(ve_dcc_fit* f);
    ve_dcc_future holds the regressors of the horizon of each series: series from 0, panels of `horizon` rows without
    ranges, NULL for none. They are checked against each series' spec when used (the error names the series from 1).
    A NaN or infinite value in a panel is VE_INVALID_ARGUMENT (ve_dcc_future_set). A NULL ve_dcc_future means no series
-   has regressors. */
+   has regressors.
+   A value that overflows double is infinite, in the forecast and in the simulation. */
 typedef struct ve_dcc_future ve_dcc_future;
 typedef struct ve_dcc_forecast ve_dcc_forecast;
 typedef struct ve_dcc_sim ve_dcc_sim;

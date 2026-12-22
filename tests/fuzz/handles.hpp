@@ -33,6 +33,13 @@ using Fit = Handle<ve_fit, ve_fit_free>;
 using Forecast = Handle<ve_forecast, ve_forecast_free>;
 using SimOptions = Handle<ve_sim_options, ve_sim_options_free>;
 using Sim = Handle<ve_sim, ve_sim_free>;
+using DccSpec = Handle<ve_dcc_spec, ve_dcc_spec_free>;
+using DccOptions = Handle<ve_dcc_options, ve_dcc_options_free>;
+using DccBatch = Handle<ve_dcc_batch, ve_dcc_batch_free>;
+using DccFit = Handle<ve_dcc_fit, ve_dcc_fit_free>;
+using DccFuture = Handle<ve_dcc_future, ve_dcc_future_free>;
+using DccForecast = Handle<ve_dcc_forecast, ve_dcc_forecast_free>;
+using DccSim = Handle<ve_dcc_sim, ve_dcc_sim_free>;
 
 // Takes what a *_create call left in its output: a handle when it returned VE_OK, and only then.
 template <class Owner> Owner created(std::string_view call, ve_status status, typename Owner::pointer handle)
