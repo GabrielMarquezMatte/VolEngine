@@ -151,6 +151,99 @@ TEST(CapiOptionPricing, ErrorNamesTheIndexAndWritesNothing)
     EXPECT_TRUE(std::ranges::all_of(out, [](double v) { return v == kUntouched; }));
 }
 
+ve_status greeks(const Batch& b, const std::vector<double>& vol, std::vector<double>& out)
+{
+    const std::vector<double> step(b.size(), 1.0 / 252.0);
+    return ve_option_greeks(b.size(), b.side.data(), b.spot.data(), b.strike.data(), b.t.data(), b.tau.data(),
+                            b.rate.data(), vol.data(), step.data(), step.data(), out.data());
+}
+
+void expect_option_3_refused(ve_status status, const std::vector<double>& out)
+{
+    EXPECT_EQ(status, VE_INVALID_ARGUMENT);
+    EXPECT_EQ(std::string(ve_last_error()), "option 3: the result is not finite (an input overflows)");
+    EXPECT_TRUE(std::ranges::all_of(out, [](double v) { return v == kUntouched; }));
+}
+
+TEST(CapiOptionPricing, OverflowNamesTheOptionAndWritesNothing)
+{
+    const std::vector<double> usual(6, 0.35);
+    std::vector<double> prices(6, kUntouched);
+    std::vector<double> all(6 * 6, kUntouched);
+
+    Batch discount = six();
+    discount.rate[3] = -1000.0;
+    discount.tau[3] = 50.0;
+    expect_option_3_refused(price(discount, usual, prices), prices);
+    expect_option_3_refused(greeks(discount, usual, all), all);
+
+    std::vector<double> huge = usual;
+    huge[3] = 1e200;
+    expect_option_3_refused(price(six(), huge, prices), prices);
+    expect_option_3_refused(greeks(six(), huge, all), all);
+}
+
+// Only gamma overflows here, so the premium is still a number.
+TEST(CapiOptionPricing, OneGreekThatOverflowsRefusesTheCall)
+{
+    Batch batch = six();
+    batch.spot[3] = 1e-300;
+    batch.strike[3] = 1e-300;
+    batch.t[3] = 1e-20;
+    batch.tau[3] = 0.0;
+    batch.rate[3] = 0.0;
+    const std::vector<double> vol(6, 0.35);
+    std::vector<double> all(6 * 6, kUntouched);
+    expect_option_3_refused(greeks(batch, vol, all), all);
+    std::vector<double> prices(6, kUntouched);
+    EXPECT_EQ(price(batch, vol, prices), VE_OK);
+}
+
+TEST(CapiOptionPricing, VanishingSpreadPricesButHasNoGreeks)
+{
+    Batch batch;
+    batch.add(VE_OPTION_CALL, 30.0, 1e-300, 0.0);
+    const std::vector<double> vol{1e-300};
+    std::vector<double> out(1, kUntouched);
+    EXPECT_EQ(price(batch, vol, out), VE_OK) << ve_last_error();
+    EXPECT_EQ(out[0], 0.0);
+    std::vector<double> all(6, kUntouched);
+    EXPECT_EQ(greeks(batch, vol, all), VE_INVALID_ARGUMENT);
+}
+
+TEST(CapiOptionPricing, ExpiredPutWithAVanishingDiscountIsZero)
+{
+    Batch batch;
+    batch.add(VE_OPTION_PUT, 36.0, 0.0, 1000.0);
+    batch.tau[0] = 50.0;
+    std::vector<double> out(1, kUntouched);
+    EXPECT_EQ(price(batch, {0.35}, out), VE_OK) << ve_last_error();
+    EXPECT_EQ(out[0], 0.0);
+}
+
+TEST(CapiOptionPricing, ImpliedVolKeepsTheColumnBesideAnOverflow)
+{
+    Batch batch = six();
+    std::vector<double> premium(6, 0.0);
+    ASSERT_EQ(price(batch, std::vector<double>(6, 0.35), premium), VE_OK);
+    batch.rate[3] = -1000.0;
+    batch.tau[3] = 50.0;
+    std::vector<double> vol(6, kUntouched);
+    std::vector<double> vega(6, kUntouched);
+    std::vector<std::int32_t> reason(6, 99);
+    ASSERT_EQ(ve_option_implied_vol(6, batch.side.data(), batch.spot.data(), batch.strike.data(), batch.t.data(),
+                                    batch.tau.data(), batch.rate.data(), premium.data(), 0.001, 5.0, vol.data(),
+                                    vega.data(), reason.data()),
+              VE_OK);
+    EXPECT_NE(reason[3], VE_IV_OK);
+    EXPECT_TRUE(std::isnan(vol[3]));
+    for (const std::size_t i : {0, 1, 2, 4, 5})
+    {
+        EXPECT_EQ(reason[i], VE_IV_OK) << i;
+        EXPECT_NEAR(vol[i], 0.35, 1e-9) << i;
+    }
+}
+
 TEST(CapiOptionPricing, GreeksRefuseExpiredAndNegativeSteps)
 {
     Batch batch;

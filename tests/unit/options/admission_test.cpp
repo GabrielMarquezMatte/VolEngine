@@ -148,6 +148,17 @@ TEST(AdmissionTest, DeltaIsTheForwardCallDeltaForBothSides)
     EXPECT_LT(*delta, 1.0);
 }
 
+// K = F and vol sqrt(t) underflowing to 0: d1 is 0 / 0.
+TEST(AdmissionTest, UndefinedDeltaRefusesTheQuote)
+{
+    AdmissionRules rules;
+    rules.bracket.low = 1e-300;
+    Quote quote = row(Side::call, forward);
+    quote.vol = 1e-300;
+    quote.t = 1e-300;
+    EXPECT_FALSE(ve::options::admit(quote, rules).has_value());
+}
+
 TEST(AdmissionTest, UnknownSideRefuses)
 {
     Quote quote = row(Side::put, 28.0);

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <numbers>
 
 namespace ve::options
@@ -9,6 +10,8 @@ namespace ve::options
 
 namespace
 {
+
+constexpr double nan = std::numeric_limits<double>::quiet_NaN();
 
 double normal_cdf(double x)
 {
@@ -56,9 +59,37 @@ double premium(const Contract& contract, const Terms& terms)
     return fixed.discount * ((contract.strike * normal_cdf(-terms.d2)) - (fixed.forward * normal_cdf(-terms.d1)));
 }
 
+// Beyond this d1 is infinite or NaN, and the premium may come out as a finite wrong number.
+bool representable(const VolFreeTerms& fixed, double spread)
+{
+    return std::isfinite(fixed.log_moneyness) && std::isfinite(spread * spread);
+}
+
 double slope(const Contract& contract, const Terms& terms)
 {
     return contract.spot * normal_pdf(terms.d1) * terms.fixed.sqrt_t;
+}
+
+Greeks greeks_at(const Contract& contract, const Terms& terms, double vol, Step step)
+{
+    const double density = normal_pdf(terms.d1);
+    const double vol_time_decay = contract.spot * density * vol / (2.0 * terms.fixed.sqrt_t);
+    const double discounted_strike = contract.strike * terms.fixed.discount;
+    Greeks greeks{
+        .delta = normal_cdf(terms.d1),
+        .gamma = density / (contract.spot * vol * terms.fixed.sqrt_t),
+        .vega = contract.spot * density * terms.fixed.sqrt_t / 100.0,
+        .vega_unit = contract.spot * density * terms.fixed.sqrt_t,
+    };
+    double strike_term = discounted_strike * normal_cdf(terms.d2);
+    if (contract.side == Side::put)
+    {
+        greeks.delta -= 1.0;
+        strike_term = -discounted_strike * normal_cdf(-terms.d2);
+    }
+    greeks.theta = (-vol_time_decay * step.dt) - (contract.rate * strike_term * step.dtau);
+    greeks.rho = contract.tau * strike_term / 100.0;
+    return greeks;
 }
 
 bool positive(double value)
@@ -107,6 +138,21 @@ double price(const Contract& contract, double vol)
         const double d = discount(contract);
         return d * payoff(contract.side, contract.spot / d, contract.strike);
     }
+    const VolFreeTerms fixed = vol_free_terms(contract);
+    const double spread = vol * fixed.sqrt_t;
+    if (spread == 0.0)
+    {
+        return fixed.discount * payoff(contract.side, fixed.forward, contract.strike);
+    }
+    if (!representable(fixed, spread))
+    {
+        return nan;
+    }
+    return premium(contract, at(fixed, vol));
+}
+
+double price_unchecked(const Contract& contract, double vol)
+{
     return premium(contract, evaluate(contract, vol));
 }
 
@@ -124,24 +170,11 @@ PriceAndVega price_and_vega(const Contract& contract, const VolFreeTerms& terms,
 Greeks greeks(const Contract& contract, double vol, Step step)
 {
     const Terms terms = evaluate(contract, vol);
-    const double density = normal_pdf(terms.d1);
-    const double vol_time_decay = contract.spot * density * vol / (2.0 * terms.fixed.sqrt_t);
-    const double discounted_strike = contract.strike * terms.fixed.discount;
-    Greeks greeks{
-        .delta = normal_cdf(terms.d1),
-        .gamma = density / (contract.spot * vol * terms.fixed.sqrt_t),
-        .vega = contract.spot * density * terms.fixed.sqrt_t / 100.0,
-        .vega_unit = contract.spot * density * terms.fixed.sqrt_t,
-    };
-    double strike_term = discounted_strike * normal_cdf(terms.d2);
-    if (contract.side == Side::put)
+    if (!representable(terms.fixed, vol * terms.fixed.sqrt_t))
     {
-        greeks.delta -= 1.0;
-        strike_term = -discounted_strike * normal_cdf(-terms.d2);
+        return Greeks{.delta = nan, .gamma = nan, .vega = nan, .vega_unit = nan, .theta = nan, .rho = nan};
     }
-    greeks.theta = (-vol_time_decay * step.dt) - (contract.rate * strike_term * step.dtau);
-    greeks.rho = contract.tau * strike_term / 100.0;
-    return greeks;
+    return greeks_at(contract, terms, vol, step);
 }
 
 const char* contract_error(const Contract& contract)

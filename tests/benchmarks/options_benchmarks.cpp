@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <random>
 #include <vector>
+#include <volengine/volengine.h>
 
 namespace
 {
@@ -74,6 +75,62 @@ void BM_OptionGreeks(benchmark::State& state)
     state.SetItemsProcessed(state.iterations() * static_cast<std::int64_t>(cases.size()));
 }
 BENCHMARK(BM_OptionGreeks);
+
+// The columns a caller of the C ABI passes, from contracts().
+struct ContractColumns
+{
+    std::vector<std::int32_t> side;
+    std::vector<double> spot, strike, t, tau, rate, vol;
+};
+
+ContractColumns contract_columns()
+{
+    ContractColumns columns;
+    for (const PricedContract& c : contracts())
+    {
+        columns.side.push_back(static_cast<std::int32_t>(c.contract.side));
+        columns.spot.push_back(c.contract.spot);
+        columns.strike.push_back(c.contract.strike);
+        columns.t.push_back(c.contract.t);
+        columns.tau.push_back(c.contract.tau);
+        columns.rate.push_back(c.contract.rate);
+        columns.vol.push_back(c.vol);
+    }
+    return columns;
+}
+
+void BM_OptionPriceApi(benchmark::State& state)
+{
+    const ContractColumns c = contract_columns();
+    const std::size_t n = c.side.size();
+    std::vector<double> out(n);
+    for (auto _ : state)
+    {
+        benchmark::DoNotOptimize(ve_option_price(n, c.side.data(), c.spot.data(), c.strike.data(), c.t.data(),
+                                                 c.tau.data(), c.rate.data(), c.vol.data(), out.data()));
+        benchmark::ClobberMemory();
+    }
+    state.SetItemsProcessed(state.iterations() * static_cast<std::int64_t>(n));
+}
+BENCHMARK(BM_OptionPriceApi);
+
+void BM_OptionGreeksApi(benchmark::State& state)
+{
+    const ContractColumns c = contract_columns();
+    const std::size_t n = c.side.size();
+    const std::vector<double> dt(n, 1.0 / 252.0);
+    const std::vector<double> dtau(n, 1.0 / 365.25);
+    std::vector<double> out(6 * n);
+    for (auto _ : state)
+    {
+        benchmark::DoNotOptimize(ve_option_greeks(n, c.side.data(), c.spot.data(), c.strike.data(), c.t.data(),
+                                                  c.tau.data(), c.rate.data(), c.vol.data(), dt.data(), dtau.data(),
+                                                  out.data()));
+        benchmark::ClobberMemory();
+    }
+    state.SetItemsProcessed(state.iterations() * static_cast<std::int64_t>(n));
+}
+BENCHMARK(BM_OptionGreeksApi);
 
 // 80% solvable premiums and 20% refusals (half below the floor, half at or above the ceiling).
 void BM_ImpliedVol(benchmark::State& state)

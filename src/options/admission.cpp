@@ -46,6 +46,10 @@ std::optional<double> admit(const Quote& quote, const AdmissionRules& rules)
         return std::nullopt;
     }
     const double d1 = d1_of(quote.forward, quote.strike, quote.vol * std::sqrt(quote.t));
+    if (std::isnan(d1))
+    {
+        return std::nullopt;
+    }
     return 0.5 * std::erfc(-d1 / std::numbers::sqrt2);
 }
 

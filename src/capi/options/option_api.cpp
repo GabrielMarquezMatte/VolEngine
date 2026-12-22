@@ -2,17 +2,21 @@
 #include "options/black76.hpp"
 #include "options/implied_vol.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <string>
+#include <vector>
 
 using ve::capi::guard;
 using ve::capi::set_error;
 
 namespace
 {
+
+constexpr std::size_t kGreekCount = VE_GREEK_RHO + 1;
 
 // The columns every option function takes.
 struct Columns
@@ -56,6 +60,18 @@ ve_status validate(std::size_t n, Check check)
     return VE_OK;
 }
 
+ve_status overflowed(std::size_t i)
+{
+    return set_error(VE_INVALID_ARGUMENT,
+                     "option " + std::to_string(i) + ": the result is not finite (an input overflows)");
+}
+
+bool finite(const ve::options::Greeks& g)
+{
+    return std::isfinite(g.delta) && std::isfinite(g.gamma) && std::isfinite(g.vega) && std::isfinite(g.vega_unit)
+        && std::isfinite(g.theta) && std::isfinite(g.rho);
+}
+
 // The first reason the contract or the value next to it is refused, or nullptr.
 const char* either(const char* first, const char* second)
 {
@@ -91,10 +107,16 @@ extern "C" ve_status ve_option_price(size_t n, const int32_t* side, const double
             {
                 return status;
             }
+            std::vector<double> prices(n);
             for (std::size_t i = 0; i < n; ++i)
             {
-                out[i] = ve::options::price(contract_at(columns, i), vol[i]);
+                prices[i] = ve::options::price(contract_at(columns, i), vol[i]);
+                if (!std::isfinite(prices[i]))
+                {
+                    return overflowed(i);
+                }
             }
+            std::ranges::copy(prices, out);
             return VE_OK;
         });
 }
@@ -125,17 +147,23 @@ extern "C" ve_status ve_option_greeks(size_t n, const int32_t* side, const doubl
             {
                 return status;
             }
+            std::vector<double> results(kGreekCount * n);
             for (std::size_t i = 0; i < n; ++i)
             {
                 const auto g = ve::options::greeks(contract_at(columns, i), vol[i],
                                                    ve::options::Step{.dt = dt[i], .dtau = dtau[i]});
-                out[(VE_GREEK_DELTA * n) + i] = g.delta;
-                out[(VE_GREEK_GAMMA * n) + i] = g.gamma;
-                out[(VE_GREEK_VEGA * n) + i] = g.vega;
-                out[(VE_GREEK_VEGA_UNIT * n) + i] = g.vega_unit;
-                out[(VE_GREEK_THETA * n) + i] = g.theta;
-                out[(VE_GREEK_RHO * n) + i] = g.rho;
+                if (!finite(g))
+                {
+                    return overflowed(i);
+                }
+                results[(VE_GREEK_DELTA * n) + i] = g.delta;
+                results[(VE_GREEK_GAMMA * n) + i] = g.gamma;
+                results[(VE_GREEK_VEGA * n) + i] = g.vega;
+                results[(VE_GREEK_VEGA_UNIT * n) + i] = g.vega_unit;
+                results[(VE_GREEK_THETA * n) + i] = g.theta;
+                results[(VE_GREEK_RHO * n) + i] = g.rho;
             }
+            std::ranges::copy(results, out);
             return VE_OK;
         });
 }

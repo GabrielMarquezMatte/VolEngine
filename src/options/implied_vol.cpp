@@ -214,7 +214,8 @@ std::optional<IvReason> screen(const Contract& contract, double premium, Bracket
     {
         return IvReason::no_convergence;
     }
-    if (price(contract, bracket.low) - premium >= -floor_slack || price(contract, bracket.high) - premium < 0.0)
+    if (price_unchecked(contract, bracket.low) - premium >= -floor_slack
+        || price_unchecked(contract, bracket.high) - premium < 0.0)
     {
         return IvReason::no_convergence;
     }
@@ -240,7 +241,7 @@ ImpliedVol implied_vol(const Contract& contract, double premium, Bracket bracket
     {
         return solved(contract, *search.vol);
     }
-    const auto relative_gap = [&](double vol) { return (price(contract, vol) - premium) / premium; };
+    const auto relative_gap = [&](double vol) { return (price_unchecked(contract, vol) - premium) / premium; };
     if (const auto root = brent(relative_gap, search.low, search.high))
     {
         return solved(contract, *root);

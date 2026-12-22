@@ -144,7 +144,8 @@ std::printf("VaR %.4f, ES %.4f\n", ten_day.var, ten_day.es);
 `ve::options` prices European options on Black-76 with two clocks: `t` runs the vol and `tau` the discount, both in
 years and both your convention (no calendar is assumed). `price`, `greeks` (theta over the step `dt` of t and `dtau` of
 tau that you pass) and `implied_vol` take a `Contracts` of equal-length spans and make one call for the batch;
-`implied_vol` gives the vol, its vega per unit of vol and an `IvReason` per premium, NaN where there is no vol. The
+`implied_vol` gives the vol, its vega per unit of vol and an `IvReason` per premium, NaN where there is no vol. An
+invalid option, or a premium or greek that overflows, is an error whose message starts with its index. The
 surface of a session is `admit` (the quotes that enter it, with their call delta on the forward) and then
 `fit_surface` (the IvyDB kernel on ln(calendar days) by call delta: 8 tenors by 17 deltas by default, NaN where coverage
 is short, with each tenor's atm, rr25 and bf25). `SurfaceOptions` changes the admission limits, the grid and the

@@ -160,8 +160,8 @@ Console.WriteLine($"30-day atm {grid.Atm[0]:F4}, rr25 {grid.Rr25[0]:F4}");
 years and both your convention (no calendar is assumed). `Price`, `Greeks` (theta over the step `dt` of t and `dtau` of
 tau that you pass) and `ImpliedVol` take an `OptionContracts` of equal-length columns and make one native call for the
 batch; `ImpliedVol` gives the vol, its vega per unit of vol and an `ImpliedVolReason` (Ok, or Expired, BelowIntrinsic,
-AboveBound, NoConvergence), with NaN where there is no vol. An invalid option throws a `VolEngineException` whose
-message starts with its index.
+AboveBound, NoConvergence), with NaN where there is no vol. An invalid option, or a premium or greek that
+overflows, throws a `VolEngineException` whose message starts with its index.
 
 `VolatilitySurface` builds one session's surface (the OptionMetrics IvyDB kernel on ln(calendar days) by the call delta
 on the forward): `Admit` keeps the quotes with a mid of at least 0.01, a spread (ask − bid) of at most half the mid, 7

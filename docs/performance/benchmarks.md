@@ -641,6 +641,21 @@ premium and vega from one d1 kept every parity case bit-identical and moved `BM_
 (-21%) and `BM_SurfaceSession` from 96 to 79 us (-17%). The author accepted it: `vol_free_terms` and `price_and_vega` now serve Newton, and an A/B in one session gave `BM_ImpliedVol` 588 -> 443 us (-25%) with `BM_OptionPrice` (50.7 -> 51.5 us) and `BM_OptionGreeks` (72.4 -> 71.4 us) within noise. The kernel's
 cost is its 25 exponentials per input (17 deltas and 8 tenors); about 6 s over the 267 thousand sessions, left as is.
 
+Refusing results that overflow (2026-12-22, against commit `46c05c7`): the C ABI now computes into a buffer, checks each
+result and copies to `out` only when all are finite. Intel Xeon at 2.1 GHz (4 virtual cores), Linux, GCC 14,
+`gcc-bench`, one thread. One process loaded both libraries and called them in turn on the same 1000 contracts, 25,000
+pairs of calls (5,000 for the implied vol), twice; the ratio is the median over the pairs. A copy of the old library
+against itself gave +0.0% in the three rows.
+
+| Call, 1000 contracts | Before | After | Paired ratio |
+| --- | --- | --- | --- |
+| `ve_option_price` | 47.0 us | 49.3 us | +4.7%, +4.3% |
+| `ve_option_greeks` | 68.8 us | 70.9 us | +3.1%, +4.1% |
+| `ve_option_implied_vol` | 446 us | 445 us | -0.6%, -0.2% |
+
+About 2 ns per option, from the finiteness checks and from clearing and copying the buffer (one allocation per call).
+`BM_OptionPriceApi` and `BM_OptionGreeksApi` cover these two calls.
+
 ## Options through the bindings (plan opções B)
 
 One session of 100 options (6 expiries, mids in cents on the smile 0.3 + 0.2 ln(K/F)^2) through the whole pipeline of

@@ -53,6 +53,12 @@ def test_error_names_the_index() -> None:
         ve.options.price(contracts, 0.2)
 
 
+def test_price_refuses_a_result_that_overflows() -> None:
+    contracts = Contracts(side=Side.CALL, spot=30.0, strike=30.0, t=1.0, tau=[1.0, 50.0], rate=[0.1, -1000.0])
+    with pytest.raises(ve.VolEngineError, match="^option 1: the result is not finite"):
+        ve.options.price(contracts, 0.3)
+
+
 def test_mismatched_lengths_raise() -> None:
     with pytest.raises(ValueError):
         Contracts(side=Side.CALL, spot=[42.0, 43.0], strike=[40.0, 41.0, 42.0], t=0.5, tau=0.5, rate=0.1)

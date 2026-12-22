@@ -167,7 +167,7 @@ years and both your convention (the library assumes no calendar; below, sessions
 `implied_vol` each make one native call for the whole batch. Theta is quoted over the step you pass, `dt` of `t` and
 `dtau` of `tau`. `implied_vol` returns the vol, its vega per unit of vol and an `IvReason` per premium (`OK`, or why
 there is no vol: `EXPIRED`, `BELOW_INTRINSIC`, `ABOVE_BOUND`, `NO_CONVERGENCE`), never a meaningless number. An invalid
-input raises `VolEngineError` naming the first bad option ("option 12: ...").
+input, or a premium or greek that overflows, raises `VolEngineError` naming the first bad option ("option 12: ...").
 
 ```python
 from volengine.options import Contracts, KernelInputs, Quotes, Side

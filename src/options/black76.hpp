@@ -52,8 +52,12 @@ double payoff(Side side, double underlying, double strike);
 // [ln(F/K) + spread^2 / 2] / spread, with spread = vol sqrt(t) > 0.
 double d1_of(double forward, double strike, double spread);
 
-// At t <= 0 the limit as vol sqrt(t) falls to zero: D payoff(F).
+// At t <= 0, or when vol sqrt(t) underflows to zero, the limit D payoff(F). NaN when ln(F/K) or vol^2 t overflows.
 double price(const Contract& contract, double vol);
+
+// The formula alone, t > 0: the same number as price wherever nothing overflows or underflows. The inversion uses it, as
+// its bracket may reach vols where price is NaN.
+double price_unchecked(const Contract& contract, double vol);
 
 // S n(d1) sqrt(t), the slope of the premium in vol; t > 0.
 double vega_unit(const Contract& contract, double vol);
@@ -75,10 +79,11 @@ struct PriceAndVega
     double vega_unit = 0.0;
 };
 
-// price and vega_unit at vol from one d1, the same numbers as the separate calls; t > 0.
+// price_unchecked and vega_unit at vol from one d1, the same numbers as the separate calls; t > 0.
 PriceAndVega price_and_vega(const Contract& contract, const VolFreeTerms& terms, double vol);
 
-// theta = -(dV/dt) dt - (dV/dtau) dtau; t > 0.
+// theta = -(dV/dt) dt - (dV/dtau) dtau; t > 0. All NaN when ln(F/K) or vol^2 t overflows; a single greek may still be
+// NaN or infinite where it has no double, such as gamma as vol sqrt(t) vanishes at the money.
 Greeks greeks(const Contract& contract, double vol, Step step);
 
 // nullptr when the field is valid, else the reason. A contract needs S and K finite and positive, t and r finite, tau

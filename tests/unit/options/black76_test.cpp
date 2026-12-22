@@ -177,6 +177,66 @@ TEST(Black76Test, ClocksMismatch)
     EXPECT_NEAR(ve::options::price(undiscounted, 0.3), 30.0 * (normal_cdf(d1) - normal_cdf(d1 - spread)), 1e-12);
 }
 
+TEST(Black76Test, VanishingSpreadPricesAtTheLimit)
+{
+    const auto at = [](Side side, double strike)
+    {
+        const Contract contract{.side = side, .spot = 30.0, .strike = strike, .t = 1e-300, .tau = 0.0, .rate = 0.0};
+        return ve::options::price(contract, 1e-300);
+    };
+    EXPECT_EQ(at(Side::call, 30.0), 0.0);
+    EXPECT_EQ(at(Side::put, 30.0), 0.0);
+    EXPECT_EQ(at(Side::call, 24.0), 6.0);
+    EXPECT_EQ(at(Side::put, 24.0), 0.0);
+    EXPECT_EQ(at(Side::call, 36.0), 0.0);
+    EXPECT_EQ(at(Side::put, 36.0), 6.0);
+}
+
+struct Overflow
+{
+    const char* cause;
+    Contract contract;
+    double vol;
+};
+
+TEST(Black76Test, OverflowIsNanNeverAWrongNumber)
+{
+    const std::array<Overflow, 4> cases{{
+        {"vol^2 t", {.spot = 1.0, .strike = 1.0, .t = 1.0, .tau = 0.0, .rate = 0.0}, 1e200},
+        {"discount infinite", {.spot = 30.0, .strike = 30.0, .t = 1.0, .tau = 50.0, .rate = -1000.0}, 0.3},
+        {"discount zero", {.spot = 30.0, .strike = 30.0, .t = 1.0, .tau = 50.0, .rate = 1000.0}, 0.3},
+        {"F / K zero", {.spot = 1e-300, .strike = 1e300, .t = 1.0, .tau = 0.0, .rate = 0.0}, 100.0},
+    }};
+    for (const Overflow& c : cases)
+    {
+        for (const Side side : {Side::call, Side::put})
+        {
+            Contract contract = c.contract;
+            contract.side = side;
+            EXPECT_TRUE(std::isnan(ve::options::price(contract, c.vol))) << c.cause;
+            const auto g = ve::options::greeks(contract, c.vol, Step{.dt = one_day, .dtau = one_day});
+            for (const double greek : {g.delta, g.gamma, g.vega, g.vega_unit, g.theta, g.rho})
+            {
+                EXPECT_TRUE(std::isnan(greek)) << c.cause;
+            }
+        }
+    }
+}
+
+// Out of or in the money a moment before expiry: d1 is huge but the premium is its limit.
+TEST(Black76Test, TinySpreadIsNotRefused)
+{
+    const auto at = [](Side side, double strike)
+    {
+        const Contract contract{.side = side, .spot = 30.0, .strike = strike, .t = 1e-8, .tau = 0.0, .rate = 0.0};
+        return ve::options::price(contract, 1e-3);
+    };
+    EXPECT_DOUBLE_EQ(at(Side::call, 36.0), 0.0);
+    EXPECT_DOUBLE_EQ(at(Side::put, 36.0), 6.0);
+    EXPECT_DOUBLE_EQ(at(Side::call, 24.0), 6.0);
+    EXPECT_DOUBLE_EQ(at(Side::put, 24.0), 0.0);
+}
+
 TEST(Black76Test, ValidationNamesTheBadField)
 {
     const Contract valid{.side = Side::call, .spot = 30.0, .strike = 30.0, .t = 0.5, .tau = 0.7, .rate = 0.1};

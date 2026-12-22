@@ -638,10 +638,12 @@ VE_API ve_status ve_risk_parametric(int32_t dist, double skew, double shape, dou
    expiry. Each function takes n options as columns of n values (side VE_OPTION_*, spot, strike, t, tau, rate); spot
    and strike finite and > 0, t and rate finite, tau finite and >= 0. n = 0 is valid and writes nothing (the pointers
    may then be NULL). Any invalid input fails the whole call with VE_INVALID_ARGUMENT, ve_last_error naming the first
-   bad option ("option 12: ..."), and writes no output. Since 1.4.0. */
+   bad option ("option 12: ..."), and writes no output; so does a premium or a greek that is not finite, or an input
+   that overflows ln(F/K) or vol^2 t. The implied vol gives such an option a reason instead. Since 1.4.0. */
 #define VE_OPTION_CALL 0
 #define VE_OPTION_PUT 1
-/* Premiums into out[n], vol finite and > 0. At t <= 0, the limit D max(F - K, 0) or D max(K - F, 0). */
+/* Premiums into out[n], vol finite and > 0. At t <= 0, or when vol sqrt(t) underflows to 0, the limit D max(F - K, 0)
+   or D max(K - F, 0). */
 VE_API ve_status ve_option_price(size_t n, const int32_t* side, const double* spot, const double* strike,
                                  const double* t, const double* tau, const double* rate, const double* vol,
                                  double* out);
@@ -702,7 +704,8 @@ VE_API void ve_surface_options_free(ve_surface_options* o);
    0 <= spread <= max_relative_spread * mid (spread = ask - bid), days >= min_days, t > 0, strike > 0, vol in the
    bracket, vega finite and > 0 (any positive scale), and it is out of the money against the forward (a call with
    K >= F, a put with K < F). A forward that is not finite and > 0 fails the call ("quote 3: ..."), writing nothing;
-   any other bad field, an unknown side included, only refuses its quote. */
+   any other bad field, an unknown side included, only refuses its quote, and so does a delta that is undefined
+   (K = F with vol sqrt(t) underflowing to 0). */
 VE_API ve_status ve_surface_admit(const ve_surface_options* options, size_t n, const int32_t* side,
                                   const double* strike, const double* forward, const double* t, const double* days,
                                   const double* mid, const double* spread, const double* vol, const double* vega,
