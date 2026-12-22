@@ -1,13 +1,19 @@
 name: Verification
 
-# The core under sanitizers. Unlike ci.yml it also runs on develop, where the work happens, so that a memory error or
-# a data race shows up before a release.
+# The core under sanitizers, and the fuzz targets. Unlike ci.yml it also runs on develop, where the work happens, so
+# that a memory error or a data race shows up before a release. Once a week the fuzz targets run for longer.
 on:
   push:
     branches: [ develop ]
   pull_request:
     branches: [ main, master ]
+  schedule:
+    - cron: '37 5 * * 0'
   workflow_dispatch:
+    inputs:
+      fuzz_seconds:
+        description: Seconds of fuzzing per target
+        default: '60'
 
 concurrency:
   group: verification-${{ github.workflow }}-${{ github.ref }}
@@ -19,6 +25,7 @@ permissions:
 jobs:
   sanitizers:
     name: ${{ matrix.preset }}
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
@@ -59,3 +66,41 @@ jobs:
 
       - name: Test
         run: bash scripts/run_test_shards.sh build/${{ matrix.preset }}/volengine_tests 4
+
+  fuzz:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      # A schedule runs on the default branch; the work to test is on develop.
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'schedule' && 'develop' || '' }}
+
+      # libstdc++ 14 for Clang, which has no standard library of its own here.
+      - name: Install Clang 19 and Ninja
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-19 libclang-rt-19-dev llvm-19 g++-14 ninja-build
+
+      - name: Configure
+        run: cmake --preset clang-fuzz
+
+      - name: Build
+        run: cmake --build --preset clang-fuzz --target volengine_fuzz
+
+      - name: Fuzz
+        env:
+          FUZZ_SECONDS: ${{ github.event_name == 'schedule' && '1800' || inputs.fuzz_seconds || '60' }}
+          ASAN_SYMBOLIZER_PATH: /usr/lib/llvm-19/bin/llvm-symbolizer
+        run: bash scripts/run_fuzzers.sh build/clang-fuzz build/fuzz "$FUZZ_SECONDS"
+
+      - name: Keep the failing inputs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-failures
+          path: |
+            build/fuzz/*
+            !build/fuzz/corpus
+          if-no-files-found: ignore

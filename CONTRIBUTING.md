@@ -46,6 +46,26 @@ ThreadSanitizer may stop at start with "unexpected memory mapping", during the b
 tests; `sudo sysctl vm.mmap_rnd_bits=28` fixes it. The `Verification` workflow runs both presets on every push to
 `develop` and on pull requests to `main`.
 
+## Fuzzing (Linux)
+
+`tests/fuzz/` has four targets, which read the bytes of an input as a sequence of calls and stop at the first broken
+property, memory error or undefined behaviour: `flat` (options, surface, risk, covariance), `univariate`, `dcc` (with the
+copulas) and `maps` (the parameter maps, inside the core). They need Clang 19 (`clang-19`, `libclang-rt-19-dev`):
+
+```
+cmake --preset clang-fuzz && cmake --build --preset clang-fuzz --target volengine_fuzz
+bash scripts/run_fuzzers.sh build/clang-fuzz build/fuzz 60          # the four in parallel, 60 seconds
+build/clang-fuzz/volengine_fuzz_dcc build/fuzz/dcc-crash-...        # one input again
+```
+
+Every other build replays the saved inputs of `tests/fuzz/corpus/<target>/` instead (ctest `fuzz_replay_<target>`), on
+any platform. To fix a finding, write a test with a name that fails first, and add the input, minimized (`.min`), to the
+corpus with a name that says what it is. A property is relaxed only with the reason written in the target.
+
+The `Verification` workflow runs each target for 60 seconds on every push to `develop` and pull request to `main`, and
+for 30 minutes every week; a run started by hand takes the seconds as an input. A failure uploads the inputs as the
+artifact `fuzz-failures`.
+
 ## Benchmarks
 
 The Google Benchmark suite in `tests/benchmarks/` is off by default (`VE_BUILD_BENCHMARKS`) and has its own preset:
