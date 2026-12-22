@@ -371,7 +371,9 @@ VE_API void ve_fit_free(ve_fit* f);
    The forecast follows rugarch where rugarch is not the mean of the paths: for a gjrGARCH with a skewed distribution
    (E[1{z < 0} z^2] taken as P(z < 0), exact only for a symmetric one) and for a csGARCH from h = 2 (the last shock
    is left out of the closed form), so there it differs from the mean of ve_simulate_fit paths.
-   A value that overflows double is infinite; a NaN only comes from a vxreg that makes sigma^2 negative. */
+   A value that overflows double is infinite. It is NaN where that leaves no answer: a sum of infinities of opposite
+   sign, or the steps after an eGARCH sigma that overflowed, or underflowed to 0. A vxreg that makes sigma^2 negative
+   gives NaN too. */
 typedef struct ve_forecast ve_forecast;
 VE_API ve_status ve_forecast_create(const ve_fit* f, size_t horizon, const ve_panel* mxreg,
                                     const ve_panel* vxreg, ve_forecast** out);
@@ -397,7 +399,9 @@ VE_API void ve_forecast_free(ve_forecast* fc);
    The same seed, source and library version give the same paths on every machine with the same ISA and the same SIMD
    target (chosen at run time) and for any number of threads; a new version may change them (see the CHANGELOG). The first k paths of a simulation are
    those of any simulation of the same seed with more paths, and its steps the first of any longer one.
-   A value that overflows double is infinite; a NaN only comes from a vxreg that makes sigma^2 negative. */
+   A value that overflows double is infinite. It is NaN where that leaves no answer: a sum of infinities of opposite
+   sign, or the steps after an eGARCH sigma that overflowed, or underflowed to 0. A vxreg that makes sigma^2 negative
+   gives NaN too. */
 typedef struct ve_sim_options ve_sim_options;
 typedef struct ve_sim ve_sim;
 /* horizon >= 1 steps and paths >= 1, any seed. VE_INVALID_ARGUMENT when paths x horizon values do not fit in
@@ -549,7 +553,8 @@ VE_API void ve_dcc_fit_free(ve_dcc_fit* f);
    ranges, NULL for none. They are checked against each series' spec when used (the error names the series from 1).
    A NaN or infinite value in a panel is VE_INVALID_ARGUMENT (ve_dcc_future_set). A NULL ve_dcc_future means no series
    has regressors.
-   A value that overflows double is infinite, in the forecast and in the simulation. */
+   A value that overflows double is infinite, in the forecast and in the simulation, and NaN as in ve_forecast_create
+   and ve_sim_options. */
 typedef struct ve_dcc_future ve_dcc_future;
 typedef struct ve_dcc_forecast ve_dcc_forecast;
 typedef struct ve_dcc_sim ve_dcc_sim;

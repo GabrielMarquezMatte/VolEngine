@@ -13,6 +13,7 @@
 #include <limits>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 #include <volengine/volengine.h>
 
@@ -408,6 +409,57 @@ TEST(CapiSimCumulative, OverflowIsInfinite)
     ASSERT_EQ(sums.size(), 2u);
     EXPECT_TRUE(std::isfinite(sums[0]));
     EXPECT_EQ(sums[1], std::numeric_limits<double>::infinity());
+}
+
+// Regressors of 1e308 and -1e308 times 10 give infinities of opposite sign, whose sum is not a number.
+TEST(CapiSimCumulative, OppositeInfinitiesAreNaN)
+{
+    SpecPtr spec = fixed_spec();
+    ASSERT_EQ(ve_spec_set_mxreg(spec.get(), 1), VE_OK);
+    ASSERT_EQ(ve_spec_set_fixed(spec.get(), "mxreg1", 10.0), VE_OK);
+    const std::vector<double> future{1e308, -1e308};
+    PanelPtr panel = ve::testing::make_panel(future.data(), 2, 1);
+    const std::vector<std::size_t> checkpoints{1, 2};
+    OptionsPtr options = make_options(2, 1, 7);
+    ASSERT_EQ(ve_sim_options_set_regressors(options.get(), panel.get(), nullptr), VE_OK);
+    ASSERT_EQ(ve_sim_options_set_checkpoints(options.get(), checkpoints.data(), checkpoints.size()), VE_OK);
+    ContextPtr context = ve::testing::make_context(1);
+    ve_sim* raw = nullptr;
+    ASSERT_EQ(ve_simulate_spec_with_cancel(context.get(), spec.get(), options.get(), nullptr, &raw), VE_OK);
+    SimPtr sim(raw);
+    const std::vector<double> sums = view(ve_sim_cumulative, sim.get());
+    ASSERT_EQ(sums.size(), 2u);
+    EXPECT_EQ(sums[0], std::numeric_limits<double>::infinity());
+    EXPECT_TRUE(std::isnan(sums[1]));
+}
+
+// An explosive eGARCH: a sigma turns NaN only in a path that already had one at infinity or at 0.
+TEST(CapiSim, EGarchSigmaIsNaNOnlyAfterItLeavesTheDoubles)
+{
+    ve_spec* raw_spec = nullptr;
+    ASSERT_EQ(ve_spec_create(VE_MODEL_EGARCH, &raw_spec), VE_OK);
+    SpecPtr spec(raw_spec);
+    for (const auto& [name, value] : {std::pair{"mu", 0.0}, std::pair{"omega", 0.0}, std::pair{"alpha1", -20.0},
+                                      std::pair{"beta1", 0.99}, std::pair{"gamma1", 40.0}})
+    {
+        ASSERT_EQ(ve_spec_set_fixed(spec.get(), name, value), VE_OK) << name;
+    }
+    constexpr std::size_t horizon = 250;
+    OptionsPtr options = make_options(horizon, 1000, 3);
+    ContextPtr context = ve::testing::make_context(1);
+    ve_sim* raw = nullptr;
+    ASSERT_EQ(ve_simulate_spec_with_cancel(context.get(), spec.get(), options.get(), nullptr, &raw), VE_OK);
+    SimPtr sim(raw);
+    const std::vector<double> sigma = view(ve_sim_sigma, sim.get());
+    std::size_t lost = 0;
+    bool left = false;
+    for (std::size_t i = 0; i < sigma.size(); ++i)
+    {
+        left = (left && i % horizon != 0) || sigma[i] == 0.0 || std::isinf(sigma[i]);
+        lost += std::isnan(sigma[i]) ? 1 : 0;
+        ASSERT_TRUE(left || !std::isnan(sigma[i])) << "path " << i / horizon << " step " << i % horizon;
+    }
+    EXPECT_GT(lost, 0u);
 }
 
 // Review Focus 2.

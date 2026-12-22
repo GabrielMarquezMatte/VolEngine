@@ -66,6 +66,39 @@ inline bool has_nan(std::span<const double> values)
                                });
 }
 
+// The sigma and the level (mean or return) of consecutive paths of `horizon` steps.
+struct Steps
+{
+    std::span<const double> sigma;
+    std::span<const double> level;
+    std::size_t horizon;
+};
+
+// Whether a path left the doubles by step `last`: a sigma at 0 or infinity, or an infinite level.
+inline bool left_the_doubles(const Steps& steps, std::size_t last)
+{
+    for (std::size_t k = last - last % steps.horizon; k <= last; ++k)
+    {
+        if (steps.sigma[k] == 0.0 || std::isinf(steps.sigma[k]) || std::isinf(steps.level[k]))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+// A NaN is an answer only in a path that left the doubles, where infinities can cancel.
+inline void check_steps(std::string_view call, const Steps& steps, std::span<const double> values)
+{
+    for (std::size_t i = 0; i < values.size(); ++i)
+    {
+        if (std::isnan(values[i]) && !left_the_doubles(steps, i))
+        {
+            fail("{}: NaN with VE_OK at step {} of a path of ordinary values", call, i % steps.horizon);
+        }
+    }
+}
+
 // The output of a call that promises finite values, or an untouched output when it refuses.
 inline void check_output(std::string_view call, ve_status status, std::span<const double> output)
 {

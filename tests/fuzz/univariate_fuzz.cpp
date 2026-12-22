@@ -20,6 +20,7 @@ namespace
 {
 
 using ve::fuzz::check_status;
+using ve::fuzz::check_steps;
 using ve::fuzz::created;
 using ve::fuzz::fail;
 using ve::fuzz::Input;
@@ -363,18 +364,11 @@ void read_diagnostics(Input& input, const ve::fuzz::Fit& fit, std::size_t count)
     check_status("ve_fit_gof", ve_fit_gof(fit.get(), size_of(input.pick(12)), pair.data()));
 }
 
-// The regressors of the horizon can make a sigma2 negative, and a NaN is how a forecast and a path say so:
-// nothing else gives one.
-template <class Owner, class Result>
-void check_future(std::string_view call, ve_status (*read)(const Result*, const double**, size_t*),
-                  const Owner& owner, std::size_t expected, const Regressors& regressors)
+// Extreme regressors of the horizon give a NaN in one step, through a negative sigma2 or infinities that cancel, so
+// with them only the calls are checked.
+bool has_regressors(const Regressors& regressors)
 {
-    if (regressors.variance() != nullptr)
-    {
-        ve::fuzz::view(call, read, owner, expected);
-        return;
-    }
-    ve::fuzz::check_view(call, read, owner, expected);
+    return regressors.mean() != nullptr || regressors.variance() != nullptr;
 }
 
 void check_forecast(const ve::fuzz::Fit& fit, std::size_t horizon, const Regressors& regressors)
@@ -387,10 +381,20 @@ void check_forecast(const ve::fuzz::Fit& fit, std::size_t horizon, const Regress
     {
         return;
     }
-    check_future("ve_forecast_sigma", ve_forecast_sigma, forecast, horizon, regressors);
-    check_future("ve_forecast_mean", ve_forecast_mean, forecast, horizon, regressors);
-    check_future("ve_forecast_cumulative_mean", ve_forecast_cumulative_mean, forecast, horizon, regressors);
-    check_future("ve_forecast_cumulative_sigma", ve_forecast_cumulative_sigma, forecast, horizon, regressors);
+    const auto sigma = ve::fuzz::view("ve_forecast_sigma", ve_forecast_sigma, forecast, horizon);
+    const auto mean = ve::fuzz::view("ve_forecast_mean", ve_forecast_mean, forecast, horizon);
+    const auto total = ve::fuzz::view("ve_forecast_cumulative_mean", ve_forecast_cumulative_mean, forecast, horizon);
+    const auto spread =
+        ve::fuzz::view("ve_forecast_cumulative_sigma", ve_forecast_cumulative_sigma, forecast, horizon);
+    if (has_regressors(regressors))
+    {
+        return;
+    }
+    const ve::fuzz::Steps steps{sigma, mean, horizon};
+    check_steps("ve_forecast_sigma", steps, sigma);
+    check_steps("ve_forecast_mean", steps, mean);
+    check_steps("ve_forecast_cumulative_mean", steps, total);
+    check_steps("ve_forecast_cumulative_sigma", steps, spread);
 }
 
 struct SimShape
@@ -421,13 +425,20 @@ void check_sim(const ve::fuzz::Sim& sim, const SimShape& shape, const Regressors
     {
         return;
     }
+    // The sums at the checkpoints come without the steps that would explain a NaN.
     if (shape.checkpoints)
     {
-        check_future("ve_sim_cumulative", ve_sim_cumulative, sim, shape.paths, regressors);
+        ve::fuzz::view("ve_sim_cumulative", ve_sim_cumulative, sim, shape.paths);
         return;
     }
-    check_future("ve_sim_returns", ve_sim_returns, sim, shape.paths * shape.horizon, regressors);
-    check_future("ve_sim_sigma", ve_sim_sigma, sim, shape.paths * shape.horizon, regressors);
+    const std::size_t cells = shape.paths * shape.horizon;
+    const auto returns = ve::fuzz::view("ve_sim_returns", ve_sim_returns, sim, cells);
+    const auto sigma = ve::fuzz::view("ve_sim_sigma", ve_sim_sigma, sim, cells);
+    if (!has_regressors(regressors))
+    {
+        check_steps("ve_sim_returns", {sigma, returns, shape.horizon}, returns);
+        check_steps("ve_sim_sigma", {sigma, returns, shape.horizon}, sigma);
+    }
 }
 
 void check_fit(Input& input, const ve::fuzz::Fit& fit, std::size_t length, const Model& model)
