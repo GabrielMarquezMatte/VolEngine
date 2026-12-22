@@ -18,6 +18,11 @@ std::vector<double> sorted_cdf(Dist dist, const ShapeParameters<double>& paramet
 // Python surface.
 double quantile(Dist dist, const ShapeParameters<double>& parameters, double u);
 
+// Where to split an integral of a nig or ghyp density whose peak is too narrow for equal pieces (delta below 1 / 1024):
+// the location and the points at delta 2^k on each side of it, out to a distance of 1, increasing. Empty for any other
+// density.
+std::vector<double> narrow_peak_points(const Density<double>& density);
+
 namespace detail
 {
 

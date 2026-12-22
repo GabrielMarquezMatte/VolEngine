@@ -296,6 +296,31 @@ TEST(CapiRisk, NonFiniteMeasureRefused)
     expect_parametric_refused(ParametricCall{.dist = VE_DIST_NORM, .mean = -1.7e308, .sigma = 1e308});
 }
 
+// The largest shapes: 1 / shape is subnormal and its gamma function past DBL_MAX for a ged, and the inverse incomplete
+// beta loses its way for a Student-t. Both densities are long at their limit, uniform and normal.
+TEST(CapiRisk, LargestShapesMatchTheLimit)
+{
+    for (int32_t dist : {VE_DIST_STD, VE_DIST_GED, VE_DIST_SSTD, VE_DIST_SGED})
+    {
+        for (double shape : {8e307, std::numeric_limits<double>::max()})
+        {
+            for (double confidence : {0.01, 0.5, 0.86, 0.99})
+            {
+                double var = 0.0;
+                double es = 0.0;
+                double limit_var = 0.0;
+                double limit_es = 0.0;
+                ASSERT_EQ(ve_risk_parametric(dist, 0.7, shape, kNan, 0.0, 1.0, confidence, &var, &es), VE_OK)
+                    << ve_last_error();
+                ASSERT_EQ(ve_risk_parametric(dist, 0.7, 1e100, kNan, 0.0, 1.0, confidence, &limit_var, &limit_es),
+                          VE_OK);
+                EXPECT_NEAR(var, limit_var, 1e-12) << dist << " " << shape << " " << confidence;
+                EXPECT_NEAR(es, limit_es, 1e-12) << dist << " " << shape << " " << confidence;
+            }
+        }
+    }
+}
+
 // Extreme parameters inside every density's domain: the measure is a finite double, or the call is refused as an
 // argument error with its outputs untouched. A Boost failure never escapes as VE_INTERNAL_ERROR.
 TEST(CapiRisk, ExtremeParametersAreFiniteOrRefused)

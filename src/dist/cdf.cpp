@@ -136,7 +136,24 @@ double short_integral(const detail::DensityIntegrand<double>& integrand, double 
     return width * sum;
 }
 
-// int over [lower, upper] in pieces no wider than the density scale (at most 1024 of them).
+constexpr double kMaxPieces = 1024.0;
+
+// int over [lower, upper] in pieces that double in width away from the peak.
+double narrow_peak_integral(const detail::DensityIntegrand<double>& integrand, double lower, double upper)
+{
+    double sum = 0.0;
+    double start = lower;
+    for (double point : narrow_peak_points(integrand.density))
+    {
+        double end = std::clamp(point, start, upper);
+        sum += detail::segment_integral(integrand, start, end);
+        start = end;
+    }
+    return sum + detail::segment_integral(integrand, start, upper);
+}
+
+// int over [lower, upper] in pieces no wider than the density scale (at most kMaxPieces of them), or doubling away from
+// the peak of a density too narrow for that.
 double integrate_segment(const detail::DensityIntegrand<double>& integrand, double lower, double upper)
 {
     double scale = density_scale(integrand);
@@ -148,7 +165,11 @@ double integrate_segment(const detail::DensityIntegrand<double>& integrand, doub
     {
         return short_integral(integrand, lower, upper);
     }
-    double pieces = std::min(1024.0, std::ceil((upper - lower) / scale));
+    if (scale * kMaxPieces < 1.0)
+    {
+        return narrow_peak_integral(integrand, lower, upper);
+    }
+    double pieces = std::min(kMaxPieces, std::ceil((upper - lower) / scale));
     double width = (upper - lower) / pieces;
     double sum = 0.0;
     for (double i = 0.0; i < pieces; i += 1.0)
@@ -235,6 +256,10 @@ double normal_quantile(double u)
     return boost::math::quantile(NormalDistribution{}, u);
 }
 
+// Near DBL_MAX ibeta_inv returns wrong roots for a std and gamma_q_inv overflows for a ged, whose 1 / power is subnormal.
+// Both densities are at their limit (normal, uniform) to rounding long before, so a larger shape is inverted at this one.
+constexpr double kLargestInvertedShape = 1e300;
+
 // The z <= 0 with kernel_cdf(z) == tail, tail in (0, 1/2]: the inverse of the formulas of kernel_cdf.
 double kernel_lower_quantile(const LogDensity<double>& density, double tail)
 {
@@ -244,12 +269,14 @@ double kernel_lower_quantile(const LogDensity<double>& density, double tail)
     }
     if (density.dist == Dist::Std)
     {
-        double nu = 2.0 * density.power - 1.0;
+        double nu = std::min(2.0 * density.power - 1.0, kLargestInvertedShape);
+        double scale = std::min(density.scale, kLargestInvertedShape);
         double complement = 0.0;
         double ratio = boost::math::ibeta_inv(nu / 2.0, 0.5, 2.0 * tail, &complement, DoublePolicy{});
-        return -std::sqrt(density.scale * complement / ratio);
+        return -std::sqrt(scale * complement / ratio);
     }
-    double order = 1.0 / density.power;
+    double power = std::min(density.power, kLargestInvertedShape);
+    double order = 1.0 / power;
     double argument = boost::math::gamma_q_inv(order, 2.0 * tail, DoublePolicy{});
     if (argument > kTinyArgument)
     {
@@ -257,7 +284,7 @@ double kernel_lower_quantile(const LogDensity<double>& density, double tail)
     }
     // A large power puts the argument of the central quantiles below the double range (P(a, x) ~ x^a / Gamma(a + 1)
     // for a = 1/power): the same root, in logs.
-    double log_argument = (std::log1p(-2.0 * tail) + ve::ad::log_gamma(order + 1.0)) * density.power;
+    double log_argument = (std::log1p(-2.0 * tail) + ve::ad::log_gamma(order + 1.0)) * power;
     return -density.scale * std::exp(order * (std::numbers::ln2 + log_argument));
 }
 
@@ -285,7 +312,7 @@ double skewed_quantile(const SkewedLogDensity<double>& density, double u)
     return (y - density.shift) / density.stretch;
 }
 
-constexpr int kRootIterations = 60;
+constexpr int kRootIterations = 200;
 constexpr int kBracketDoublings = 60;
 
 // ponytail: ~20 quadrature cdfs per call (~110-140 us); QuantileTable (below) answers in ~3 us for a caller with many
@@ -326,6 +353,24 @@ double solved_quantile(const detail::DensityIntegrand<double>& integrand, double
     return 0.5 * (bracket.first + bracket.second);
 }
 
+}
+
+std::vector<double> narrow_peak_points(const Density<double>& density)
+{
+    std::vector<double> points;
+    const auto* hyperbolic = std::get_if<HyperbolicLogDensity<double>>(&density);
+    if (hyperbolic == nullptr || !(hyperbolic->delta * kMaxPieces < 1.0))
+    {
+        return points;
+    }
+    points.push_back(hyperbolic->location);
+    for (double distance = hyperbolic->delta; distance < 1.0; distance *= 2.0)
+    {
+        points.push_back(hyperbolic->location - distance);
+        points.push_back(hyperbolic->location + distance);
+    }
+    std::ranges::sort(points);
+    return points;
 }
 
 double cdf(Dist dist, const ShapeParameters<double>& parameters, double z)

@@ -3,13 +3,13 @@
 #include "risk/measures.hpp"
 
 #include <algorithm>
-#include <array>
 #include <boost/math/distributions/students_t.hpp>
 #include <boost/math/quadrature/exp_sinh.hpp>
 #include <boost/math/quadrature/tanh_sinh.hpp>
 #include <cmath>
 #include <limits>
 #include <numbers>
+#include <vector>
 
 namespace ve::risk
 {
@@ -66,24 +66,42 @@ double johnson_tail_mean(const dist::ShapeParameters<double>& parameters, double
     return density.center + rising - falling;
 }
 
-// The integral of z f(z) over (-inf, q], cut at 0 and at the density's kink (ged and the Fernandez-Steel densities)
-// where they lie below q: exp-sinh on the half line, tanh-sinh on each finite piece, so no rule straddles a kink.
+// Below this relative width tanh-sinh has no room for its abscissas, and one value of the integrand is enough.
+constexpr double kNarrowPiece = 1e-8;
+
+template <class F>
+double piece_integral(const F& integrand, double lower, double upper)
+{
+    const double width = upper - lower;
+    if (width == 0.0)
+    {
+        return 0.0;
+    }
+    if (width <= kNarrowPiece * std::max(std::abs(lower), std::abs(upper)))
+    {
+        return width * integrand(lower + 0.5 * width);
+    }
+    return boost::math::quadrature::tanh_sinh<double>().integrate(integrand, lower, upper, kTolerance);
+}
+
+// The integral of z f(z) over (-inf, q], cut at 0, at the density's kink (ged and the Fernandez-Steel densities) and
+// across its narrow peak (nig and ghyp) where they lie below q: exp-sinh on the half line, tanh-sinh on each finite
+// piece, so no rule straddles a kink or steps over a peak.
 double tail_integral(const dist::Density<double>& density, double q)
 {
     const auto integrand = [&density](double z) { return z * std::exp(dist::log_density(density, z)); };
-    std::array<double, 3> cuts{std::min(0.0, dist::density_kink(density)), std::max(0.0, dist::density_kink(density)), q};
+    std::vector<double> cuts = dist::narrow_peak_points(density);
+    cuts.insert(cuts.end(), {0.0, dist::density_kink(density), q});
     for (double& cut : cuts)
     {
         cut = std::min(cut, q);
     }
+    std::ranges::sort(cuts);
     double integral = boost::math::quadrature::exp_sinh<double>().integrate(
         integrand, -std::numeric_limits<double>::infinity(), cuts[0], kTolerance);
     for (std::size_t k = 1; k < cuts.size(); ++k)
     {
-        if (cuts[k] > cuts[k - 1])
-        {
-            integral += boost::math::quadrature::tanh_sinh<double>().integrate(integrand, cuts[k - 1], cuts[k], kTolerance);
-        }
+        integral += piece_integral(integrand, cuts[k - 1], cuts[k]);
     }
     return integral;
 }

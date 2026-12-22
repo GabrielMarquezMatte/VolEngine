@@ -20,6 +20,10 @@ break between 0.x releases.
   where it returned NaN at the money.
 - `ve_surface_admit` refuses a quote whose delta is undefined (K = F with `vol sqrt(t)` underflowing to zero); it
   admitted it with a NaN delta.
+- `ve_risk_parametric`, and the quantiles behind the copula margins, for the largest shapes: a ged at `DBL_MAX` failed with
+  `VE_INTERNAL_ERROR`, and a std or sstd from about 5e307 returned `VE_OK` with a wrong VaR (0 instead of 1.08 at 86%).
+- The cdf and quantile of a nig or ghyp whose peak is narrower than the quadrature's pieces (for the nig, a shape below
+  about 1e-9): the VaR came back many orders of magnitude too large. Results move only where delta is below 1 / 1024.
 
 ## [1.4.0] - 2026-12-01
 

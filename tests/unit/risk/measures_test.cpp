@@ -1,9 +1,11 @@
 #include "dist/cdf.hpp"
 #include "risk/measures.hpp"
 
+#include <algorithm>
 #include <boost/math/distributions/normal.hpp>
 #include <boost/math/distributions/students_t.hpp>
 #include <boost/math/quadrature/exp_sinh.hpp>
+#include <boost/math/quadrature/gauss_kronrod.hpp>
 #include <boost/math/quadrature/tanh_sinh.hpp>
 #include <cmath>
 #include <cstddef>
@@ -274,6 +276,52 @@ TEST(RiskParametric, EsAtLeastVar)
             EXPECT_TRUE(std::isfinite(measure.var) && std::isfinite(measure.es))
                 << static_cast<int>(sample.dist) << " " << confidence;
             EXPECT_GT(measure.es, measure.var) << static_cast<int>(sample.dist) << " " << confidence;
+        }
+    }
+}
+
+// int f over (-1e10, q], a piece per factor of 2 in |z| down to 1e-30, so that no peak near 0 falls between two nodes.
+template <class F>
+double integral_by_octaves(const F& f, double q)
+{
+    using Rule = boost::math::quadrature::gauss_kronrod<double, 31>;
+    double sum = 0.0;
+    double lower = -1e10;
+    while (lower < q)
+    {
+        double upper = lower < 0.0 ? 0.5 * lower : 2.0 * lower;
+        if (std::abs(lower) < 1e-30)
+        {
+            upper = 1e-30;
+        }
+        sum += Rule::integrate(f, lower, std::min(upper, q), 0, 0.0);
+        lower = upper;
+    }
+    return sum;
+}
+
+// As the shape of a nig goes to 0 its density narrows to a peak of width delta (~1e-6 at a shape of 1e-11) with thin
+// shoulders out to |z| ~ 1: the quadratures must not step over it.
+TEST(RiskParametric, NarrowNigPeakIsNotSteppedOver)
+{
+    for (double shape : {1e-5, 1e-7, 1e-9, 1e-11, 1e-14})
+    {
+        for (double skew : {0.0, -0.5, 0.9, 0.99})
+        {
+            const ve::dist::ShapeParameters<double> parameters{.skew = skew, .shape = shape};
+            const ve::dist::Density<double> density = ve::dist::make_density(Dist::Nig, parameters);
+            const auto pdf = [&density](double z) { return std::exp(ve::dist::log_density(density, z)); };
+            for (double confidence : {0.35, 0.95, 0.99})
+            {
+                const Measure measure =
+                    ve::risk::parametric(Dist::Nig, parameters, Location{.mean = 0.0, .sigma = 1.0}, confidence);
+                const double p = 1.0 - confidence;
+                const double tail = integral_by_octaves([&pdf](double z) { return z * pdf(z); }, -measure.var);
+                EXPECT_NEAR(integral_by_octaves(pdf, -measure.var), p, 1e-5 * p)
+                    << "shape " << shape << " skew " << skew << " confidence " << confidence;
+                EXPECT_NEAR(measure.es, -tail / p, 1e-5 * std::abs(tail / p))
+                    << "shape " << shape << " skew " << skew << " confidence " << confidence;
+            }
         }
     }
 }
