@@ -985,6 +985,21 @@ inputs; DataPanel's order within an expiry may differ, which moves its sums in t
 (`python/tests/options/test_options_oracles.py`) and C# (`OptionTests`, `SurfaceTests`) bindings repeat the comparison
 on the JSON fixture with the same tolerances.
 
+## Verification
+
+VolEngine is not formally verified. This table says, property by property, how each one is supported: *proved* for every
+input, *fuzzed* over generated inputs, *tested* on chosen cases, or *assumed*. Nothing is proved or fuzzed yet.
+
+| Property | Level | Under which hypotheses | Where |
+|---|---|---|---|
+| No memory error and no undefined behaviour in the core | tested | on the paths the C++ suite runs | the suite under AddressSanitizer and UndefinedBehaviorSanitizer (preset `gcc-asan`) |
+| No data race in the core | tested | on the paths the C++ suite runs | the suite under ThreadSanitizer (preset `gcc-tsan`) |
+| Estimates, forecasts and tests match the references | tested | on the committed cases and tolerances above | `python/tests/oracles/`, `tests/unit/dcc/oracles/`, `tests/unit/options/parity_test.cpp` |
+| Hand-written gradients match automatic differentiation | tested | on the grids of the tests | `tests/unit/model/loglik_adjoint_test.cpp`, `tests/unit/dcc/likelihood/gradient_test.cpp`, `tests/unit/simd/density_kernels_test.cpp` |
+| Premiums and greeks returned with `VE_OK` are finite | tested | checked at run time on every result | `src/capi/options/option_api.cpp`, `tests/unit/capi/options/option_test.cpp` |
+| The compiler, the standard library, Boost.Math, Highway and the thread pool are correct | assumed | | |
+| Pointers reach the declared sizes and handles are alive | assumed | the caller's side of the C API, which cannot check it | `include/volengine/volengine.h` |
+
 ## Numerical settings
 
 ### `rugarch`: Hessian step (`hess.d = 1e-3`)

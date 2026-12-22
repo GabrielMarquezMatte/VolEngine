@@ -1,0 +1,49 @@
+name: Verification
+
+# The core under sanitizers. Unlike ci.yml it also runs on develop, where the work happens, so that a memory error or
+# a data race shows up before a release.
+on:
+  push:
+    branches: [ develop ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+concurrency:
+  group: verification-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  sanitizers:
+    name: ${{ matrix.preset }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [ gcc-asan, gcc-tsan ]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install GCC 14 and Ninja
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++-14 ninja-build
+
+      # ThreadSanitizer maps fixed address ranges and aborts at start when the kernel randomizes more bits than it
+      # expects. The build already runs the test executable, to list its tests.
+      - name: Lower the address space randomization
+        run: sudo sysctl vm.mmap_rnd_bits=28
+
+      - name: Configure
+        run: cmake --preset ${{ matrix.preset }} -DCMAKE_C_COMPILER=gcc-14 -DCMAKE_CXX_COMPILER=g++-14
+
+      - name: Build
+        run: cmake --build --preset ${{ matrix.preset }} --target volengine_tests
+
+      - name: Test
+        run: bash scripts/run_test_shards.sh build/${{ matrix.preset }}/volengine_tests 4
