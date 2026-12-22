@@ -35,8 +35,8 @@ Protótipos descartáveis, em 2026-12-22, commit `58eac67`, Linux x86-64 de 4 n�
 
 | Experimento | Resultado |
 |---|---|
-| Núcleo e suíte sob ASan+UBSan | em andamento: 4 shards rodando, nenhum achado até aqui |
-| Núcleo e suíte sob TSan | em andamento: 3 de 4 shards passaram sem achado, o quarto ainda roda |
+| Núcleo e suíte sob ASan+UBSan | 5276 testes passam, 20 pulados por eles mesmos, nenhum achado |
+| Núcleo e suíte sob TSan | 5276 testes passam, 20 pulados por eles mesmos, nenhuma corrida |
 | C ABI univariada com specs, séries e opções aleatórias, 35 s em 2 processos, sob ASan+UBSan | 3602 iterações, 1701 ajustes, nenhum achado |
 | Preço e gregas de opções com entradas extremas aceitas | **achado**: NaN ou infinito com `VE_OK` (abaixo) |
 | Aritmética de strides do painel em Z3, inteiros com as guardas de 2^64 | provada, menos de 2 s |
