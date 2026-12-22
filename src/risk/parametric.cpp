@@ -67,7 +67,8 @@ double large_shape_tail_mean(const dist::JohnsonLogDensity<double>& density, dou
     const double w = density.skew * inverse;
     const double log_factor = std::log(density.scale) - std::log(density.shape) + 0.5 * inverse * inverse;
     const double odd = dist::detail::scaled_sinh(log_factor, w) * inverse * a / 2.0;
-    const double even = std::exp(log_factor + dist::detail::log_cosh(w)) * (1.0 + inverse * inverse * (a * a - 1.0) / 6.0);
+    const double correction = 1.0 + inverse * inverse * (a * a - 1.0) / 6.0;
+    const double even = std::exp(log_factor + dist::detail::log_cosh(w)) * correction;
     const double normal_density = std::exp(-0.5 * a * a) / std::sqrt(2.0 * std::numbers::pi);
     return -(odd + even) * normal_density / p;
 }
@@ -130,9 +131,10 @@ double split_integral(const dist::Density<double>& density, double shift, std::v
     return integral;
 }
 
-// (1 / p) times the integral of z f(z) over (-inf, q], q the quantile of p, split at z = 0 and at the density's kink (ged
-// and the Fernandez-Steel densities), so that no rule straddles a kink. Across a narrow peak (nig and ghyp) the cdf at the
-// double nearest to the quantile may be far from p, so it is q less the mean shortfall below q, which holds for both.
+// (1 / p) times the integral of z f(z) over (-inf, q], q the quantile of p, split at z = 0 and at the density's kink
+// (ged and the Fernandez-Steel densities), so that no rule straddles a kink. Across a narrow peak (nig and ghyp) the cdf
+// at the double nearest to the quantile may be far from p: there it is q less the mean shortfall below q, in which an
+// error of the quantile cancels to first order.
 double quadrature_tail_mean(const dist::Density<double>& density, double q, double p)
 {
     if (std::optional<dist::NarrowPeak> peak = dist::narrow_peak(density))

@@ -269,8 +269,9 @@ double normal_quantile(double u)
     return boost::math::quantile(NormalDistribution{}, u);
 }
 
-// Near DBL_MAX ibeta_inv returns wrong roots for a std and gamma_q_inv overflows for a ged, whose 1 / power is subnormal.
-// Both densities are at their limit (normal, uniform) to rounding long before, so a larger shape is inverted at this one.
+// Near DBL_MAX ibeta_inv returns wrong roots for a std and gamma_q_inv overflows for a ged, whose 1 / power is
+// subnormal. Both densities are at their limit (normal, uniform) to rounding long before, so a larger shape is inverted
+// at this one.
 constexpr double kLargestInvertedShape = 1e300;
 
 // The z <= 0 with kernel_cdf(z) == tail, tail in (0, 1/2]: the inverse of the formulas of kernel_cdf.
