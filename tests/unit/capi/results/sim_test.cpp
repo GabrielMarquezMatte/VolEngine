@@ -302,6 +302,20 @@ TEST(CapiSim, InvalidArguments)
     EXPECT_EQ(ve_sim_returns(nullptr, &data, &out), VE_INVALID_HANDLE);
 }
 
+// A spec the batch would reject is refused with its reason: the names are resolved only when the spec is used.
+TEST(CapiSim, InvalidSpecIsRefused)
+{
+    ContextPtr context = ve::testing::make_context(1);
+    OptionsPtr options = make_options(kHorizon, 5, 0);
+    for (auto set : {ve_spec_set_fixed, ve_spec_set_start})
+    {
+        SpecPtr spec = ve::testing::make_spec(1);
+        ASSERT_EQ(set(spec.get(), "alfa1", 0.05), VE_OK);
+        EXPECT_EQ(try_spec(context.get(), spec.get(), options.get()), VE_INVALID_ARGUMENT);
+        EXPECT_TRUE(mentions("alfa1")) << ve_last_error();
+    }
+}
+
 // Review Focus 4.
 TEST(CapiSim, SeedEdges)
 {
@@ -373,6 +387,27 @@ TEST(CapiSimCumulative, MatchesTheFullOutput)
                               { return ve_simulate_fit_with_cancel(context.get(), one.fit(), o, nullptr, out); });
     expect_cumulative_matches({kHorizon}, [&](const ve_sim_options* o, ve_sim** out)
                               { return ve_simulate_spec_with_cancel(context.get(), spec.get(), o, nullptr, out); });
+}
+
+// Two steps of 1e308 leave the double range, and the sum says so.
+TEST(CapiSimCumulative, OverflowIsInfinite)
+{
+    SpecPtr spec = ve::testing::make_spec(1);
+    ASSERT_EQ(ve_spec_set_fixed(spec.get(), "mu", 1e308), VE_OK);
+    ASSERT_EQ(ve_spec_set_fixed(spec.get(), "omega", 0.05), VE_OK);
+    ASSERT_EQ(ve_spec_set_fixed(spec.get(), "alpha1", 0.05), VE_OK);
+    ASSERT_EQ(ve_spec_set_fixed(spec.get(), "beta1", 0.9), VE_OK);
+    const std::vector<std::size_t> checkpoints{1, 2};
+    OptionsPtr options = make_options(2, 1, 7);
+    ASSERT_EQ(ve_sim_options_set_checkpoints(options.get(), checkpoints.data(), checkpoints.size()), VE_OK);
+    ContextPtr context = ve::testing::make_context(1);
+    ve_sim* raw = nullptr;
+    ASSERT_EQ(ve_simulate_spec_with_cancel(context.get(), spec.get(), options.get(), nullptr, &raw), VE_OK);
+    SimPtr sim(raw);
+    const std::vector<double> sums = view(ve_sim_cumulative, sim.get());
+    ASSERT_EQ(sums.size(), 2u);
+    EXPECT_TRUE(std::isfinite(sums[0]));
+    EXPECT_EQ(sums[1], std::numeric_limits<double>::infinity());
 }
 
 // Review Focus 2.

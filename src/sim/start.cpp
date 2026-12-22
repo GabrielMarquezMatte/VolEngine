@@ -19,12 +19,9 @@ namespace
 
 constexpr double kNotStationary = std::numeric_limits<double>::quiet_NaN();
 
+// Of a spec without a spec_problem.
 std::optional<std::string> refusal(const Spec& spec, const model::Layout& layout)
 {
-    if (std::optional<std::string> problem = model::spec_problem(spec))
-    {
-        return problem;
-    }
     if (spec.variance_targeting)
     {
         return "variance targeting needs data: to simulate from a spec, turn it off and fix omega";
@@ -99,6 +96,10 @@ forecast::ForecastState unconditional_state(const model::Layout& layout, double 
 
 std::expected<Start, std::string> start_of_spec(const Spec& spec, const forecast::FutureRegressors& future)
 {
+    if (std::optional<std::string> problem = model::spec_problem(spec))
+    {
+        return std::unexpected(*problem);
+    }
     model::Layout layout = model::layout_of(spec);
     if (std::optional<std::string> reason = refusal(spec, layout))
     {

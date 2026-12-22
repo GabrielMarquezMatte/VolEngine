@@ -418,6 +418,11 @@ FitStatus estimate(const model::Data& data, FitResult& result)
         return FitStatus::Failed;
     }
     model::Standardization standardization = model::standardization_of(data);
+    // The variance of a series that is not constant can still underflow to 0.
+    if (problem.layout.estimated_count() > 0 && !(standardization.scale > 0.0))
+    {
+        return FitStatus::Failed;
+    }
     optim::Stop stop = estimate_parameters(problem, standardization, std::move(theta), result);
     if (stop == optim::Stop::NonFinite)
     {

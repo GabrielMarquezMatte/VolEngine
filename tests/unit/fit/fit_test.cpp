@@ -430,6 +430,22 @@ TEST(Fit, ConstantSeriesFails)
     EXPECT_TRUE(result.sigma.empty());
 }
 
+// The values differ, but their variance is below the double range: there is no scale to optimize in, even from a valid
+// start value.
+TEST(Fit, SeriesWhoseVarianceVanishesFails)
+{
+    std::vector<double> r = simulate_garch_returns(60);
+    for (double& value : r)
+    {
+        value *= 1e-170;
+    }
+    Spec spec;
+    spec.start = {{"omega", 1.0}};
+    FitResult result = ve::fit_one(r, spec, ve::FitConfig{});
+    EXPECT_EQ(result.status, FitStatus::Failed);
+    EXPECT_TRUE(all_nan(result.estimate));
+}
+
 TEST(Fit, NonFiniteObservationFails)
 {
     std::vector<double> r = simulate_garch_returns(200);

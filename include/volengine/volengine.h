@@ -370,7 +370,8 @@ VE_API void ve_fit_free(ve_fit* f);
    finite point forecasts from it. The forecast copies what it needs: it stays valid after f is freed.
    The forecast follows rugarch where rugarch is not the mean of the paths: for a gjrGARCH with a skewed distribution
    (E[1{z < 0} z^2] taken as P(z < 0), exact only for a symmetric one) and for a csGARCH from h = 2 (the last shock
-   is left out of the closed form), so there it differs from the mean of ve_simulate_fit paths. */
+   is left out of the closed form), so there it differs from the mean of ve_simulate_fit paths.
+   A value that overflows double is infinite; a NaN only comes from a vxreg that makes sigma^2 negative. */
 typedef struct ve_forecast ve_forecast;
 VE_API ve_status ve_forecast_create(const ve_fit* f, size_t horizon, const ve_panel* mxreg,
                                     const ve_panel* vxreg, ve_forecast** out);
@@ -395,7 +396,8 @@ VE_API void ve_forecast_free(ve_forecast* fc);
    ugarchpath). Each step draws z from the distribution of the spec, e = sigma z and r = the conditional mean + e.
    The same seed, source and library version give the same paths on every machine with the same ISA and the same SIMD
    target (chosen at run time) and for any number of threads; a new version may change them (see the CHANGELOG). The first k paths of a simulation are
-   those of any simulation of the same seed with more paths, and its steps the first of any longer one. */
+   those of any simulation of the same seed with more paths, and its steps the first of any longer one.
+   A value that overflows double is infinite; a NaN only comes from a vxreg that makes sigma^2 negative. */
 typedef struct ve_sim_options ve_sim_options;
 typedef struct ve_sim ve_sim;
 /* horizon >= 1 steps and paths >= 1, any seed. VE_INVALID_ARGUMENT when paths x horizon values do not fit in

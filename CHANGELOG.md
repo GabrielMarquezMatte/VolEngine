@@ -24,6 +24,10 @@ break between 0.x releases.
   `VE_INTERNAL_ERROR`, and a std or sstd from about 5e307 returned `VE_OK` with a wrong VaR (0 instead of 1.08 at 86%).
 - The cdf and quantile of a nig or ghyp whose peak is narrower than the quadrature's pieces (for the nig, a shape below
   about 1e-9): the VaR came back many orders of magnitude too large. Results move only where delta is below 1 / 1024.
+- `ve_simulate_spec` with a fixed or start value for a name the spec does not have (a typo) read past the parameter list:
+  it is now `VE_INVALID_ARGUMENT` with the name in the message, as in `ve_fit_batch`.
+- A fit of a series whose values differ but whose variance underflows to 0 no longer reaches the optimizer without a
+  scale; it ends `VE_FIT_FAILED`, as before.
 
 ## [1.4.0] - 2026-12-01
 
