@@ -32,6 +32,26 @@
       }
     },
     {
+      "name": "gcc-sanitize",
+      "hidden": true,
+      "inherits": "gcc-base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "CMAKE_C_FLAGS_RELWITHDEBINFO": "-O1 -g1",
+        "CMAKE_CXX_FLAGS_RELWITHDEBINFO": "-O1 -g1"
+      }
+    },
+    {
+      "name": "gcc-asan",
+      "inherits": "gcc-sanitize",
+      "cacheVariables": { "VE_SANITIZE": "address" }
+    },
+    {
+      "name": "gcc-tsan",
+      "inherits": "gcc-sanitize",
+      "cacheVariables": { "VE_SANITIZE": "thread" }
+    },
+    {
       "name": "native-release",
       "binaryDir": "${sourceDir}/build/${presetName}",
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
@@ -57,6 +77,8 @@
     { "name": "gcc-debug", "configurePreset": "gcc-debug" },
     { "name": "gcc-release", "configurePreset": "gcc-release" },
     { "name": "gcc-bench", "configurePreset": "gcc-bench" },
+    { "name": "gcc-asan", "configurePreset": "gcc-asan" },
+    { "name": "gcc-tsan", "configurePreset": "gcc-tsan" },
     { "name": "native-release", "configurePreset": "native-release", "configuration": "Release" },
     { "name": "msvc-release", "configurePreset": "msvc-release", "configuration": "Release" },
     { "name": "msvc-profile", "configurePreset": "msvc-profile", "configuration": "Release" }

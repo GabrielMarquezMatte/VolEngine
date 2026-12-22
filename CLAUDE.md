@@ -22,6 +22,9 @@ cmake --preset gcc-release && cmake --build --preset gcc-release
 ctest --preset gcc-release -j 8                      # gtest suite + C11 header check + style + abi_contract
 ctest --preset gcc-release -R 'Ewma'                 # subset by regex
 build/gcc-release/volengine_tests --gtest_filter='Suite.Case*'
+cmake --preset gcc-asan && cmake --build --preset gcc-asan --target volengine_tests   # ASan + UBSan, Linux only
+cmake --preset gcc-tsan && cmake --build --preset gcc-tsan --target volengine_tests   # TSan, Linux only
+bash scripts/run_test_shards.sh build/gcc-asan/volengine_tests 4                      # the suite in parallel shards
 
 python tests/style/check_style.py                    # no else, <=8 modules/folder, Python size limits
 clang-tidy -p build/gcc-release src/fit/fit.cpp      # C++ size/params/nesting (configure with -DCMAKE_EXPORT_COMPILE_COMMANDS=ON)

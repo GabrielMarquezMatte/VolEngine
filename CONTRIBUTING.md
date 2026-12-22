@@ -31,6 +31,21 @@ and is what CI uses on Linux and macOS. GCC 15 or newer is the supported GCC.
 The MinGW build links `libstdc++`, `libgcc` and `winpthread` statically, so a Windows Python can load
 `libvolengine.dll` without the MSYS2 `bin` directory on `PATH`. Keep it that way when touching the link options.
 
+## Sanitizers (Linux)
+
+Two presets run the whole core, dependencies included, with the assertions on: `gcc-asan` (AddressSanitizer and
+UndefinedBehaviorSanitizer) and `gcc-tsan` (ThreadSanitizer). MinGW has neither, so on Windows use WSL. A finding aborts
+the test that hit it.
+
+```
+cmake --preset gcc-asan && cmake --build --preset gcc-asan --target volengine_tests
+bash scripts/run_test_shards.sh build/gcc-asan/volengine_tests 4    # 4 parallel shards, 4 to 8 minutes
+```
+
+ThreadSanitizer may stop at start with "unexpected memory mapping", during the build too, since the build lists the
+tests; `sudo sysctl vm.mmap_rnd_bits=28` fixes it. The `Verification` workflow runs both presets on every push to
+`develop` and on pull requests.
+
 ## Benchmarks
 
 The Google Benchmark suite in `tests/benchmarks/` is off by default (`VE_BUILD_BENCHMARKS`) and has its own preset:

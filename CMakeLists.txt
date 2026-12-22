@@ -42,6 +42,25 @@ if(NOT MSVC)
     set(VE_FLOAT_FLAGS -ffp-contract=off)
 endif()
 
+# Before the dependencies, so that Highway and GoogleTest are instrumented too. A finding aborts the program.
+set(VE_SANITIZE "" CACHE STRING "Sanitizer of the whole build: empty, address (with undefined) or thread")
+set_property(CACHE VE_SANITIZE PROPERTY STRINGS "" address thread)
+if(VE_SANITIZE)
+    if(MSVC)
+        message(FATAL_ERROR "VE_SANITIZE needs GCC or Clang")
+    endif()
+    if(VE_SANITIZE STREQUAL "address")
+        set(VE_SANITIZE_FLAGS -fsanitize=address,undefined -fno-sanitize-recover=all)
+    elseif(VE_SANITIZE STREQUAL "thread")
+        set(VE_SANITIZE_FLAGS -fsanitize=thread)
+    else()
+        message(FATAL_ERROR "VE_SANITIZE must be empty, address or thread, not \"${VE_SANITIZE}\"")
+    endif()
+    add_compile_options(${VE_SANITIZE_FLAGS})
+    add_link_options(${VE_SANITIZE_FLAGS})
+    add_compile_definitions(_GLIBCXX_ASSERTIONS)
+endif()
+
 include(FetchContent)
 FetchContent_Declare(bs_thread_pool
     GIT_REPOSITORY https://github.com/bshoshany/thread-pool
