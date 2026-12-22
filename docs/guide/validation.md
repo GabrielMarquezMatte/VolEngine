@@ -988,17 +988,24 @@ on the JSON fixture with the same tolerances.
 ## Verification
 
 VolEngine is not formally verified. This table says, property by property, how each one is supported: *proved* for every
-input, *fuzzed* over generated inputs, *tested* on chosen cases, or *assumed*. Nothing is proved or fuzzed yet.
+input, *fuzzed* over generated inputs, *tested* on chosen cases, or *assumed*. Nothing is proved yet.
 
 | Property | Level | Under which hypotheses | Where |
 |---|---|---|---|
 | No memory error and no undefined behaviour in the core | tested | on the paths the C++ suite runs | the suite under AddressSanitizer and UndefinedBehaviorSanitizer (preset `gcc-asan`) |
+| No memory error and no undefined behaviour behind the C API | fuzzed | on the sequences of calls the targets make, which respect the last row: up to 2 series of 64 observations (3 of 116 for the DCC), 8 iterations, 5 options or risks per call | `tests/fuzz/`, with Clang's AddressSanitizer and UndefinedBehaviorSanitizer |
+| The C API never fails with `VE_INTERNAL_ERROR`, an error leaves the outputs of the options, surface, risk and covariance as they were, and a result with `VE_OK` is finite and in range; the exceptions are those the header names | fuzzed | same calls and sizes, with extreme values | `tests/fuzz/{flat,univariate,dcc}_fuzz.cpp` |
+| The parameter maps give only points that the model accepts and that can be mapped back, or that the likelihood refuses too | fuzzed | unconstrained entries within 700 of 0, beyond which `exp` leaves the doubles | `tests/fuzz/maps_fuzz.cpp` |
 | No data race in the core | tested | on the paths the C++ suite runs | the suite under ThreadSanitizer (preset `gcc-tsan`) |
 | Estimates, forecasts and tests match the references | tested | on the committed cases and tolerances above | `python/tests/oracles/`, `tests/unit/dcc/oracles/`, `tests/unit/options/parity_test.cpp` |
 | Hand-written gradients match automatic differentiation | tested | on the grids of the tests | `tests/unit/model/loglik_adjoint_test.cpp`, `tests/unit/dcc/likelihood/gradient_test.cpp`, `tests/unit/simd/density_kernels_test.cpp` |
 | Premiums and greeks returned with `VE_OK` are finite | tested | checked at run time on every result | `src/capi/options/option_api.cpp`, `tests/unit/capi/options/option_test.cpp` |
 | The compiler, the standard library, Boost.Math, Highway and the thread pool are correct | assumed | | |
 | Pointers reach the declared sizes and handles are alive | assumed | the caller's side of the C API, which cannot check it | `include/volengine/volengine.h` |
+
+*Fuzzed* is evidence, not proof: every push to `develop` runs each target for 60 seconds from the inputs saved in
+`tests/fuzz/corpus/`, and a weekly run takes 30 minutes each. How much that covers, and what it found, is in
+[docs/performance/fuzzing.md](../performance/fuzzing.md).
 
 ## Numerical settings
 
