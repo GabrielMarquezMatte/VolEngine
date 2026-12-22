@@ -30,6 +30,11 @@ break between 0.x releases.
   scale; it ends `VE_FIT_FAILED`, as before.
 - iGARCH with a derived `beta_q` next to 0: the other weights could round to a sum of 1 + 2^-52, which gave a `beta_q` of
   -1.1e-16 and estimates refused as start values. It is now 0, and such a point is valid.
+- csGARCH with `eta11` fixed: estimates on that ceiling could sum an ulp above it and were refused as start values.
+- The ES of `ve_risk_parametric` for a jsu of large shape, which a fit to nearly normal data reaches: it lost digits as the
+  shape grew (1e-10 at 2e5, 1e-3 at 1e12) and from 1e16 it was the mean, below the VaR. The VaR was right.
+- A copula fit whose standard errors step a margin outside its domain failed whole, with `VE_INTERNAL_ERROR`. It now ends
+  with NaN robust standard errors, as a DCC without copula does.
 - apARCH and fGARCH where the shock moment is subnormal: an `alpha` of 0 took a point outside the computable domain into
   the likelihood. It is now refused, as for any other `alpha` there.
 

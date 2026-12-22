@@ -539,6 +539,12 @@ bool shock_parameters_valid(std::span<const double> theta, const Layout& layout)
     return asymmetry_valid && (!layout.free_power || theta[layout.power()] > 0.0);
 }
 
+// What a sum of weights can pass its ceiling by when the map takes the whole of it, relative to the ceiling.
+double sum_rounding(const Layout& layout)
+{
+    return static_cast<double>(weight_block(layout).count) * std::numeric_limits<double>::epsilon();
+}
+
 // A kappa that is not a finite normal double, or a gjrGARCH pi outside (0, 1), gives NaN weights (see
 // weight_terms.hpp), which fail here.
 bool weights_valid(std::span<const double> theta, const Layout& layout)
@@ -557,7 +563,7 @@ bool weights_valid(std::span<const double> theta, const Layout& layout)
     double sum = sum_of(weights);
     if (layout.has_derived())
     {
-        return sum <= 1.0 + static_cast<double>(weights.size()) * std::numeric_limits<double>::epsilon();
+        return sum <= 1.0 + sum_rounding(layout);
     }
     return sum < 1.0;
 }
@@ -573,7 +579,7 @@ bool csgarch_valid(std::span<const double> theta, const Layout& layout)
     double beta_sum = sum_of(theta.subspan(layout.beta_begin(), count_of(layout.garch)));
     double rho = theta[layout.eta1_begin()];
     double phi = theta[layout.eta2_begin()];
-    return persistence <= rho && rho < 1.0 && phi >= 0.0 && phi <= beta_sum;
+    return persistence <= rho * (1.0 + sum_rounding(layout)) && rho < 1.0 && phi >= 0.0 && phi <= beta_sum;
 }
 
 template <class T>

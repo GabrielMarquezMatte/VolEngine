@@ -1431,6 +1431,26 @@ TEST(ParameterMap, ExtremeUStaysValid)
     }
 }
 
+// At u = 700 the free weights take the whole of a fixed rho, and their sum can round an ulp above it: the point stays
+// valid, like the P of a free rho at the ceiling.
+TEST(ParameterMap, CsGarchWeightsMayRoundPastAFixedRho)
+{
+    std::mt19937_64 engine(13);
+    int broken = 0;
+    for (int trial = 0; trial < 20000; ++trial)
+    {
+        const double rho = 0.05 + 0.9 * static_cast<double>(engine() >> 11) * 0x1p-53;
+        Layout layout = fixed_layout({.model = Model::CsGarch, .q = 3}, {{"eta11", rho}});
+        std::vector<double> u(layout.count());
+        std::ranges::generate(u, [&] { return static_cast<double>(engine() >> 11) * 0x1p-53 * 16.0 - 8.0; });
+        u[layout.alpha_begin()] = 700.0;
+        std::vector<double> theta(layout.count());
+        to_natural<double>(u, theta, layout, Standardization{0.01, 1.3});
+        broken += is_valid(theta, layout) ? 0 : 1;
+    }
+    EXPECT_EQ(broken, 0);
+}
+
 TEST(ParameterMap, FixedBeyondBudgetIsNaN)
 {
     // sGARCH (mu, omega, alpha1, beta1): alpha1 + beta1 >= 1 whatever omega is.
