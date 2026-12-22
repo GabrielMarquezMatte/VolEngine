@@ -109,12 +109,12 @@ double piece_integral(const F& integrand, double lower, double upper)
     return boost::math::quadrature::tanh_sinh<double>().integrate(integrand, lower, upper, kTolerance);
 }
 
-// The integral of (location + x) f(x) over x in (-inf, last], split at the cuts below last: exp-sinh on the half line,
+// The integral of (shift + x) f(x) over x in (-inf, last], split at the cuts below last: exp-sinh on the half line,
 // tanh-sinh on each finite piece.
-double split_integral(const dist::Density<double>& density, double location, std::vector<double> cuts, double last)
+double split_integral(const dist::Density<double>& density, double shift, std::vector<double> cuts, double last)
 {
-    const auto integrand = [&density, location](double x)
-    { return (location + x) * std::exp(dist::log_density(density, x)); };
+    const auto integrand = [&density, shift](double x)
+    { return (shift + x) * std::exp(dist::log_density(density, x)); };
     cuts.push_back(last);
     for (double& cut : cuts)
     {
@@ -130,16 +130,17 @@ double split_integral(const dist::Density<double>& density, double location, std
     return integral;
 }
 
-// The integral of z f(z) over (-inf, q], split at z = 0, at the density's kink (ged and the Fernandez-Steel densities)
-// and across its narrow peak (nig and ghyp), so that no rule straddles a kink or steps over a peak.
-double tail_integral(const dist::Density<double>& density, double q)
+// (1 / p) times the integral of z f(z) over (-inf, q], q the quantile of p, split at z = 0 and at the density's kink (ged
+// and the Fernandez-Steel densities), so that no rule straddles a kink. Across a narrow peak (nig and ghyp) the cdf at the
+// double nearest to the quantile may be far from p, so it is q less the mean shortfall below q, which holds for both.
+double quadrature_tail_mean(const dist::Density<double>& density, double q, double p)
 {
     if (std::optional<dist::NarrowPeak> peak = dist::narrow_peak(density))
     {
-        peak->cuts.push_back(-peak->location);
-        return split_integral(peak->centered, peak->location, std::move(peak->cuts), q - peak->location);
+        const double last = q - peak->location;
+        return q + split_integral(peak->centered, -last, std::move(peak->cuts), last) / p;
     }
-    return split_integral(density, 0.0, {0.0, dist::density_kink(density)}, q);
+    return split_integral(density, 0.0, {0.0, dist::density_kink(density)}, q) / p;
 }
 
 // The tail mean at a quantile q already solved: nig and ghyp solve it by root finding, so it is solved once.
@@ -157,14 +158,14 @@ double tail_mean_at(Dist dist, const dist::ShapeParameters<double>& parameters, 
     {
         return johnson_tail_mean(parameters, p);
     }
-    return tail_integral(dist::make_density(dist, parameters), q) / p;
+    return quadrature_tail_mean(dist::make_density(dist, parameters), q, p);
 }
 
 }
 
 double tail_mean_by_quadrature(Dist dist, const dist::ShapeParameters<double>& parameters, double p)
 {
-    return tail_integral(dist::make_density(dist, parameters), dist::quantile(dist, parameters, p)) / p;
+    return quadrature_tail_mean(dist::make_density(dist, parameters), dist::quantile(dist, parameters, p), p);
 }
 
 double tail_mean(Dist dist, const dist::ShapeParameters<double>& parameters, double p)

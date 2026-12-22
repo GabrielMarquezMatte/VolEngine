@@ -350,8 +350,9 @@ TEST(RiskParametric, NarrowNigPeakIsNotSteppedOver)
 }
 
 // Narrower still, the whole peak fits between two doubles next to its location, and no split of z resolves it: the mass
-// below the VaR came to 595. The expected values are 60-digit integrals over z - location (mpmath). In the last case the
-// quantile falls inside the peak, where one unit in its last place moves the cdf by about 1e-3, and the tail mean with it.
+// below the VaR came to 595. The expected values are 60-digit integrals over z - location (mpmath).
+// Where the quantile falls inside the peak (p = 0.6), one unit in its last place moves the cdf by about 1e-3, which must
+// not reach the tail mean.
 TEST(RiskParametric, PeakNarrowerThanTheSpacingOfZ)
 {
     struct PeakCase
@@ -361,7 +362,6 @@ TEST(RiskParametric, PeakNarrowerThanTheSpacingOfZ)
         double p;
         double quantile;
         double tail_mean;
-        double tolerance = 1e-6;
     };
     constexpr double rho = -0.99997652098751311;
     constexpr double zeta = 4.6484374999999999e-20;
@@ -369,12 +369,12 @@ TEST(RiskParametric, PeakNarrowerThanTheSpacingOfZ)
          {PeakCase{rho, zeta, 0.975, 0.10644779763515061, -0.0027304489842186262},
           PeakCase{rho, zeta, 0.025, -0.50364639442337203, -3.8864362958141912},
           PeakCase{0.3, 1e-20, 0.025, -0.3121433532967455, -1.9041413446512202},
-          PeakCase{0.3, 1e-20, 0.6, -0.042328015309097135, -0.12463248952123173, 1e-4}})
+          PeakCase{0.3, 1e-20, 0.6, -0.042328015309097135, -0.12463248952123173}})
     {
         const ve::dist::ShapeParameters<double> parameters{.skew = item.skew, .shape = item.shape, .ghlambda = 0.0};
         EXPECT_NEAR(ve::dist::quantile(Dist::Ghyp, parameters, item.p), item.quantile, 1e-6 * std::abs(item.quantile))
             << item.skew << " p " << item.p;
-        EXPECT_NEAR(ve::risk::tail_mean(Dist::Ghyp, parameters, item.p), item.tail_mean, item.tolerance)
+        EXPECT_NEAR(ve::risk::tail_mean(Dist::Ghyp, parameters, item.p), item.tail_mean, 1e-6)
             << item.skew << " p " << item.p;
     }
 }
