@@ -6,6 +6,7 @@
 #include <boost/math/distributions/normal.hpp>
 #include <boost/math/distributions/students_t.hpp>
 #include <cmath>
+#include <limits>
 #include <numbers>
 #include <cstddef>
 #include <gtest/gtest.h>
@@ -35,6 +36,23 @@ StandardizedPanel univariate_of(std::size_t t, std::size_t m)
 
 // u of 3 rows x 2 series; column 0 is (0.025, 0.5, 0.975).
 const std::vector<double> kU{0.025, 0.3, 0.5, 0.9, 0.975, 0.1};
+
+// A step of the standard errors can take a margin outside its domain, where it has no uniform: its scores are NaN, as
+// the residuals of a DCC without copula are there, and Boost's quantile, which throws, never sees it.
+TEST(CopulaScores, NanUniformGivesNanScores)
+{
+    std::vector<double> u = kU;
+    u[3] = std::numeric_limits<double>::quiet_NaN();
+    for (const DccDist dist : {DccDist::MvNorm, DccDist::MvT})
+    {
+        const CopulaPanel scores = copula_panel(u, univariate_of(3, 2), dist, 5.0);
+        for (std::size_t k = 0; k < u.size(); ++k)
+        {
+            EXPECT_EQ(std::isnan(scores.panel->z[k]), k == 3) << k;
+            EXPECT_EQ(std::isnan(scores.marginal_entries[k]), k == 3) << k;
+        }
+    }
+}
 
 TEST(CopulaScores, NormalQuantilesAndMarginal)
 {

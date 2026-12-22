@@ -24,6 +24,17 @@ namespace
 // precision (the Python main thread and the pool threads differ on MinGW).
 using DoublePolicy = boost::math::policies::policy<boost::math::policies::promote_double<false>>;
 
+// A margin refiltered outside its domain, by a step of the standard errors, has NaN uniforms, on which Boost throws.
+template <class Distribution>
+double quantile_or_nan(const Distribution& distribution, double u)
+{
+    if (std::isnan(u))
+    {
+        return u;
+    }
+    return boost::math::quantile(distribution, u);
+}
+
 // Each log f1(epsilon_k) goes to marginal[k].
 void normal_scores(std::span<const double> u, std::span<double> epsilon, std::span<double> marginal)
 {
@@ -31,7 +42,7 @@ void normal_scores(std::span<const double> u, std::span<double> epsilon, std::sp
     const double half_log_two_pi = 0.5 * std::log(2.0 * std::numbers::pi);
     for (std::size_t k = 0; k < u.size(); ++k)
     {
-        epsilon[k] = boost::math::quantile(normal, u[k]);
+        epsilon[k] = quantile_or_nan(normal, u[k]);
         marginal[k] = -(half_log_two_pi + 0.5 * epsilon[k] * epsilon[k]);
     }
 }
@@ -45,7 +56,7 @@ void student_scores(std::span<const double> u, double nu, std::span<double> epsi
                             0.5 * std::log(std::numbers::pi * (nu - 2.0));
     for (std::size_t k = 0; k < u.size(); ++k)
     {
-        epsilon[k] = boost::math::quantile(student, u[k]) * scale;
+        epsilon[k] = quantile_or_nan(student, u[k]) * scale;
         marginal[k] = constant - 0.5 * (nu + 1.0) * std::log1p(epsilon[k] * epsilon[k] / (nu - 2.0));
     }
 }
