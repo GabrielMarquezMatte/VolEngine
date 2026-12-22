@@ -139,6 +139,12 @@ double short_integral(const detail::DensityIntegrand<double>& integrand, double 
 
 constexpr double kMaxPieces = 1024.0;
 
+bool has_narrow_peak(const Density<double>& density)
+{
+    const auto* hyperbolic = std::get_if<HyperbolicLogDensity<double>>(&density);
+    return hyperbolic != nullptr && hyperbolic->delta * kMaxPieces < 1.0;
+}
+
 // int over [lower, upper] in pieces that double in width away from the peak.
 double narrow_peak_integral(const NarrowPeak& peak, double lower, double upper)
 {
@@ -182,7 +188,7 @@ double integrate_segment(const detail::DensityIntegrand<double>& integrand, doub
     return sum;
 }
 
-// The integral from 0, for |z| <= 1, with the mass below 0 given.
+// The integral from 0, for z between the tail edges, with the mass below 0 given.
 double central_cdf(const detail::DensityIntegrand<double>& integrand, double below_zero, double z)
 {
     if (z < 0.0)
@@ -192,61 +198,77 @@ double central_cdf(const detail::DensityIntegrand<double>& integrand, double bel
     return below_zero + integrate_segment(integrand, 0.0, z);
 }
 
+// Where the tail integrals take over from the central one: at -1 and 1, or a unit past the location of a narrow peak
+// when that is farther out, so that no tail integral steps over the peak or the edge the density has there.
+struct TailEdges
+{
+    double lower;
+    double upper;
+};
+
+TailEdges tail_edges(const Density<double>& density)
+{
+    if (!has_narrow_peak(density))
+    {
+        return {-1.0, 1.0};
+    }
+    const double location = std::get<HyperbolicLogDensity<double>>(density).location;
+    return {std::min(-1.0, location - 1.0), std::max(1.0, location + 1.0)};
+}
+
+// The mass below z (direction -1) or above it (direction 1).
+double tail_mass(const detail::DensityIntegrand<double>& integrand, double z, double direction)
+{
+    return detail::power_tail_integral(integrand, z - direction, direction, 1.0);
+}
+
 // The mass below 0. The breakpoints of below_zero_quadrature resolve a peak in z, so not one too narrow for that.
 double below_zero_mass(const detail::DensityIntegrand<double>& integrand)
 {
     if (std::optional<NarrowPeak> peak = narrow_peak(integrand.density))
     {
-        return detail::power_tail_integral(integrand, 0.0, -1.0, 1.0) + narrow_peak_integral(*peak, -1.0, 0.0);
+        const double lower = tail_edges(integrand.density).lower;
+        return tail_mass(integrand, lower, -1.0) + narrow_peak_integral(*peak, lower, 0.0);
     }
     return detail::below_zero_quadrature(integrand, detail::TailMaps<double>{});
 }
 
-double central_cdf(const detail::DensityIntegrand<double>& integrand, double z)
+// What makes a tail integral meet the central mass at its edge; 0 when nothing is left beyond the edge.
+double tail_scale(double central, double tail)
 {
-    return central_cdf(integrand, below_zero_mass(integrand), z);
-}
-
-// Beyond |z| = 1 the tail integral, scaled so that it meets the central integral at +-1: the two quadratures differ
-// by up to ~1e-8 on a peaked density, which would otherwise make the cdf jump there. The scale keeps the tail going
-// to 0 (or 1).
-double quadrature_cdf(const detail::DensityIntegrand<double>& integrand, double z)
-{
-    if (z < -1.0)
+    if (tail == 0.0)
     {
-        double scale = central_cdf(integrand, -1.0) / detail::power_tail_integral(integrand, 0.0, -1.0, 1.0);
-        return std::clamp(scale * detail::power_tail_integral(integrand, z + 1.0, -1.0, 1.0), 0.0, 1.0);
+        return 0.0;
     }
-    if (z > 1.0)
-    {
-        double scale = (1.0 - central_cdf(integrand, 1.0)) / detail::power_tail_integral(integrand, 0.0, 1.0, 1.0);
-        return std::clamp(1.0 - scale * detail::power_tail_integral(integrand, z - 1.0, 1.0, 1.0), 0.0, 1.0);
-    }
-    return std::clamp(central_cdf(integrand, z), 0.0, 1.0);
+    return central / tail;
 }
 
 detail::CdfConstants cdf_constants(const detail::DensityIntegrand<double>& integrand)
 {
-    double below_zero = below_zero_mass(integrand);
-    double lower_tail = detail::power_tail_integral(integrand, 0.0, -1.0, 1.0);
-    double upper_tail = detail::power_tail_integral(integrand, 0.0, 1.0, 1.0);
-    return {below_zero, central_cdf(integrand, below_zero, -1.0) / lower_tail,
-            (1.0 - central_cdf(integrand, below_zero, 1.0)) / upper_tail};
+    const TailEdges edges = tail_edges(integrand.density);
+    const double below_zero = below_zero_mass(integrand);
+    const double below_lower = central_cdf(integrand, below_zero, edges.lower);
+    const double above_upper = 1.0 - central_cdf(integrand, below_zero, edges.upper);
+    return {.below_zero = below_zero,
+            .lower_edge = edges.lower,
+            .upper_edge = edges.upper,
+            .lower_scale = tail_scale(below_lower, tail_mass(integrand, edges.lower, -1.0)),
+            .upper_scale = tail_scale(above_upper, tail_mass(integrand, edges.upper, 1.0))};
 }
 
-// quadrature_cdf with the constants taken from cdf_constants: the same arithmetic, so the same bits.
+// Beyond the edges the tail integral, scaled so that it meets the central integral there: the two quadratures differ
+// by up to ~1e-8 on a peaked density, which would otherwise make the cdf jump. The scale keeps the tail going to 0
+// (or 1).
 double quadrature_cdf(const detail::DensityIntegrand<double>& integrand, const detail::CdfConstants& constants,
                       double z)
 {
-    if (z < -1.0)
+    if (z < constants.lower_edge)
     {
-        double tail = detail::power_tail_integral(integrand, z + 1.0, -1.0, 1.0);
-        return std::clamp(constants.lower_scale * tail, 0.0, 1.0);
+        return std::clamp(constants.lower_scale * tail_mass(integrand, z, -1.0), 0.0, 1.0);
     }
-    if (z > 1.0)
+    if (z > constants.upper_edge)
     {
-        double tail = detail::power_tail_integral(integrand, z - 1.0, 1.0, 1.0);
-        return std::clamp(1.0 - constants.upper_scale * tail, 0.0, 1.0);
+        return std::clamp(1.0 - constants.upper_scale * tail_mass(integrand, z, 1.0), 0.0, 1.0);
     }
     return std::clamp(central_cdf(integrand, constants.below_zero, z), 0.0, 1.0);
 }
@@ -335,7 +357,8 @@ constexpr int kBracketDoublings = 60;
 // The root of cdf(z) - u by toms748 on a bracket grown from [-1, 1] (mean 0, variance 1) until the sign changes.
 double solved_quantile(const detail::DensityIntegrand<double>& integrand, double u)
 {
-    auto residual = [&](double z) { return quadrature_cdf(integrand, z) - u; };
+    const detail::CdfConstants constants = cdf_constants(integrand);
+    auto residual = [&](double z) { return quadrature_cdf(integrand, constants, z) - u; };
     double lower = -1.0;
     double upper = 1.0;
     for (int i = 0; i < kBracketDoublings && residual(lower) > 0.0; ++i)
@@ -372,15 +395,14 @@ double solved_quantile(const detail::DensityIntegrand<double>& integrand, double
 std::optional<NarrowPeak> narrow_peak(const Density<double>& density)
 {
     std::optional<NarrowPeak> peak;
-    const auto* hyperbolic = std::get_if<HyperbolicLogDensity<double>>(&density);
-    if (hyperbolic == nullptr || !(hyperbolic->delta * kMaxPieces < 1.0))
+    if (!has_narrow_peak(density))
     {
         return peak;
     }
-    HyperbolicLogDensity<double> centered = *hyperbolic;
-    centered.location = 0.0;
-    peak.emplace(hyperbolic->location, centered, std::vector<double>{0.0});
-    for (double distance = hyperbolic->delta; distance < 1.0; distance *= 2.0)
+    HyperbolicLogDensity<double> centered = std::get<HyperbolicLogDensity<double>>(density);
+    const double location = std::exchange(centered.location, 0.0);
+    peak.emplace(location, centered, std::vector<double>{0.0});
+    for (double distance = centered.delta; distance < 1.0; distance *= 2.0)
     {
         peak->cuts.push_back(-distance);
         peak->cuts.push_back(distance);
@@ -412,7 +434,8 @@ double cdf(Dist dist, const ShapeParameters<double>& parameters, double z)
         auto density = johnson_log_density(parameters.skew, parameters.shape);
         return normal_cdf(detail::johnson_normal_of(density, z));
     }
-    return quadrature_cdf({make_density(dist, parameters)}, z);
+    const detail::DensityIntegrand<double> integrand{make_density(dist, parameters)};
+    return quadrature_cdf(integrand, cdf_constants(integrand), z);
 }
 
 std::vector<double> sorted_cdf(Dist dist, const ShapeParameters<double>& parameters,

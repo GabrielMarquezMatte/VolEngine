@@ -36,10 +36,12 @@ namespace detail
 {
 
 // What the quadrature cdf of a nig or ghyp computes anew at every call and that does not depend on z: the mass below
-// 0, and the scales that join the tail quadratures to the central one at -1 and 1.
+// 0, the edges beyond which the tail quadratures take over, and the scales that join them to the central one there.
 struct CdfConstants
 {
     double below_zero = 0.0;
+    double lower_edge = -1.0;
+    double upper_edge = 1.0;
     double lower_scale = 0.0;
     double upper_scale = 0.0;
 };

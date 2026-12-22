@@ -25,6 +25,7 @@ break between 0.x releases.
 - The cdf and quantile of a nig or ghyp whose peak is narrower than the quadrature's pieces (for the nig, a shape below
   about 1e-9): the VaR came back many orders of magnitude too large. A peak narrower than the spacing of doubles next to
   it (a ghyp shape below about 1e-11) is now resolved too. Results move only where delta is below 1 / 1024.
+- The cdf of a nig or ghyp whose density underflows right past -1 or 1 is 0 or 1 beyond it; it was NaN.
 - `ve_simulate_spec` with a fixed or start value for a name the spec does not have (a typo) read past the parameter list:
   it is now `VE_INVALID_ARGUMENT` with the name in the message, as in `ve_fit_batch`.
 - A fit of a series whose values differ but whose variance underflows to 0 no longer reaches the optimizer without a

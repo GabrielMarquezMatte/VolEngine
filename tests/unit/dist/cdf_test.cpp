@@ -149,6 +149,30 @@ TEST(Cdf, ContinuousAcrossTheTailSwitch)
     }
 }
 
+// Near its variance-gamma limit a skewed ghyp starts at a steep edge at its location, here at z = -1.2186: no rule may
+// step over it, below the switch to the tail integral or above it. The expected values are the density integrated over
+// z - location in 30-point Gauss pieces of at most 1/8; the mirrored skew gives 1 minus them.
+TEST(Cdf, EdgeBeyondTheTailSwitch)
+{
+    const ve::dist::ShapeParameters<double> right{.skew = 0.99, .shape = 1e-3, .ghlambda = 1.5};
+    const ve::dist::ShapeParameters<double> left{.skew = -0.99, .shape = 1e-3, .ghlambda = 1.5};
+    for (const auto& [z, expected] :
+         {std::pair{-1.2, 0.0039470001020993}, std::pair{-1.05, 0.0656116213523290}, std::pair{0.0, 0.6083709342491878},
+          std::pair{1.05, 0.8656029247951572}, std::pair{1.2, 0.8854036109474890}})
+    {
+        EXPECT_NEAR(ve::dist::cdf(Dist::Ghyp, right, z), expected, 1e-10) << z;
+        EXPECT_NEAR(ve::dist::cdf(Dist::Ghyp, left, -z), 1.0 - expected, 1e-10) << z;
+    }
+    EXPECT_NEAR(ve::dist::QuantileTable(Dist::Ghyp, right)(0.0656116213523290), -1.05, 1e-9);
+}
+
+// Where the density underflows right past -1 (or 1) no mass is left beyond it.
+TEST(Cdf, NoMassBeyondAnUnderflow)
+{
+    EXPECT_EQ(ve::dist::cdf(Dist::Ghyp, {.skew = 0.9995, .shape = 0.01, .ghlambda = 0.0}, -1.5), 0.0);
+    EXPECT_EQ(ve::dist::cdf(Dist::Ghyp, {.skew = -0.9995, .shape = 0.01, .ghlambda = 0.0}, 1.5), 1.0);
+}
+
 // sorted_cdf on the sample size of a fit, with the narrow gaps of 5000 points: the same values as pointwise.
 TEST(Cdf, SortedMatchesPointwiseOnDenseSamples)
 {
