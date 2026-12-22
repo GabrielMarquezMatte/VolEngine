@@ -527,6 +527,26 @@ TEST(ParameterMap, IGarchWeightsSumToOne)
     }
 }
 
+// The softmax of the alphas can round to a sum of 1 + 2^-52: beta_q is then 0, not -2^-52, and the point stays valid.
+TEST(ParameterMap, IGarchWeightsNeverExceedOne)
+{
+    Layout layout = ve::model::layout_of({.model = Model::IGarch, .p = 2, .q = 1, .include_mean = false});
+    std::vector<double> theta(layout.count());
+    std::vector<double> u{3.144775390625, 508.2275390625, 512.060546875, 683.7158203125};
+    to_natural<double>(u, theta, layout, Standardization{0.01, 1.3});
+    EXPECT_TRUE(is_valid(theta, layout));
+    EXPECT_GE(theta[layout.derived()], 0.0);
+    std::mt19937_64 engine(11);
+    int broken = 0;
+    for (int trial = 0; trial < 200000; ++trial)
+    {
+        std::ranges::generate(u, [&] { return static_cast<double>(engine() >> 11) * 0x1p-53 * 100.0 - 50.0; });
+        to_natural<double>(u, theta, layout, Standardization{0.01, 1.3});
+        broken += is_valid(theta, layout) && theta[layout.derived()] >= 0.0 ? 0 : 1;
+    }
+    EXPECT_EQ(broken, 0);
+}
+
 TEST(ParameterMap, PowerAlphaCarriesMoment)
 {
     std::mt19937_64 engine(3);
@@ -1033,6 +1053,28 @@ TEST(ParameterMap, SubnormalMomentIsNotComputable)
     EXPECT_FALSE(is_valid(mapped, layout));
 }
 
+// A weight of 0 over a subnormal kappa is as little computable as any other: an alpha of 0 there was a point is_valid
+// refused and the likelihood accepted.
+TEST(ParameterMap, AlphaOfASubnormalMomentIsNaN)
+{
+    Layout layout = ve::model::layout_of(
+        {.model = Model::FGarchAllGarch, .p = 2, .q = 3, .dist = Dist::Nig, .include_mean = false});
+    const std::vector<double> u{-2.6357421875,  -700.0, -274.90234375, 2.26123046875, -2.6982421875, -2.75, -194.580078125,
+                                25.0,           700.0,  0.0,           0.0,           0.0,           0.0};
+    ASSERT_EQ(u.size(), layout.count());
+    std::vector<double> theta(layout.count());
+    to_natural<double>(u, theta, layout, Standardization{0.01, 1.3});
+    EXPECT_TRUE(std::isnan(theta[layout.alpha_begin()]));
+    EXPECT_FALSE(is_valid(theta, layout));
+    std::vector<double> r(24);
+    for (std::size_t i = 0; i < r.size(); ++i)
+    {
+        r[i] = 0.1 * (static_cast<double>(i * 7919 % 23) - 11.0);
+    }
+    EXPECT_FALSE(std::isfinite(ve::model::loglik<double>(std::span<const double>(r), std::span<const double>(theta), layout,
+                                                         ve::VarInit::Sample, {})));
+}
+
 // jsu with skew 2.89 and shape 0.063 puts pi = P(z < 0) within ~1e-13 of 1, where 1 - pi keeps only a few
 // digits: alpha = w / (1 - pi) came out ~1e12 and gamma ~ -1e12, which is_valid rejected while the likelihood
 // stayed finite. Such a pi is not computable: the mapped theta is NaN.
@@ -1260,7 +1302,7 @@ TEST(ParameterMap, PlainSpecsUnchanged)
         std::vector<double> expected(u.size());
         to_natural<double>(u, theta, started, standardization);
         to_natural<double>(u, expected, layout, standardization);
-        EXPECT_EQ(theta, expected) << name_of(layout);
+        EXPECT_TRUE(std::ranges::equal(theta, expected, same_value)) << name_of(layout);
         std::vector<double> interior = model_interior_theta(layout);
         to_unconstrained(interior, theta, started, standardization);
         to_unconstrained(interior, expected, layout, standardization);

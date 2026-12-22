@@ -368,7 +368,7 @@ void weights_to_natural(std::span<const T> u, std::span<T> theta, const Layout& 
     }
     for (std::size_t i = 0; i < count_of(layout.arch) && layout.is_power_family(); ++i)
     {
-        T moment = shock_moment<T>(theta, layout, i);
+        T moment = computable_moment<T>(theta, layout, i);
         theta[layout.alpha_begin() + i] = theta[layout.alpha_begin() + i] / moment;
     }
 }
@@ -557,7 +557,7 @@ bool weights_valid(std::span<const double> theta, const Layout& layout)
     double sum = sum_of(weights);
     if (layout.has_derived())
     {
-        return sum <= 1.0;
+        return sum <= 1.0 + static_cast<double>(weights.size()) * std::numeric_limits<double>::epsilon();
     }
     return sum < 1.0;
 }

@@ -28,6 +28,10 @@ break between 0.x releases.
   it is now `VE_INVALID_ARGUMENT` with the name in the message, as in `ve_fit_batch`.
 - A fit of a series whose values differ but whose variance underflows to 0 no longer reaches the optimizer without a
   scale; it ends `VE_FIT_FAILED`, as before.
+- iGARCH with a derived `beta_q` next to 0: the other weights could round to a sum of 1 + 2^-52, which gave a `beta_q` of
+  -1.1e-16 and estimates refused as start values. It is now 0, and such a point is valid.
+- apARCH and fGARCH where the shock moment is subnormal: an `alpha` of 0 took a point outside the computable domain into
+  the likelihood. It is now refused, as for any other `alpha` there.
 
 ## [1.4.0] - 2026-12-01
 

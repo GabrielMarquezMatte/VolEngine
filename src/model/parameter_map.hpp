@@ -71,8 +71,8 @@ double natural_scale(const Layout& layout, const Standardization& standardizatio
 
 // All entries finite; 1e-8 <= arfima d <= 0.5; skew, shape and ghlambda in their domain; |eta1|, |apARCH gamma| <= 1;
 // delta, lambda > 0; omega > 0 (but in eGARCH); weights >= 0 with P < 1 (iGARCH: alpha, beta_{<q} >= 0
-// summing to at most 1), so kappa is a finite normal double; gjrGARCH: 0 < pi < 1; csGARCH: P <= rho < 1 and
-// 0 <= phi <= sum(beta). The closure of what to_natural reaches, rounding included (its P stays at most
+// summing to at most 1, plus n epsilon for the rounding of the n weights), so kappa is a finite normal double;
+// gjrGARCH: 0 < pi < 1; csGARCH: P <= rho < 1 and 0 <= phi <= sum(beta). The closure of what to_natural reaches, rounding included (its P stays at most
 // 1 - 1e-8 but for rounding, its d and eta1 reach their ends), so that every estimate passes. The derived entries (the iGARCH beta_q, omega under variance targeting) are not read.
 bool is_valid(std::span<const double> theta, const Layout& layout);
 

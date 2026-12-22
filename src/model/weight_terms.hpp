@@ -258,7 +258,7 @@ inline FreePositions free_positions(const Layout& layout)
 }
 
 // The derived weight is 1 - the other weights of the block, in block order (iGARCH: sum alpha, then the betas before
-// beta_q).
+// beta_q), and 0 where their rounded sum passes 1; its derivatives are those of the difference either way.
 template <class T>
 void write_derived_weight(std::span<T> theta, const Layout& layout)
 {
@@ -270,6 +270,11 @@ void write_derived_weight(std::span<T> theta, const Layout& layout)
         {
             derived = derived - theta[index];
         }
+    }
+    double excess = ad::value_of(derived);
+    if (excess < 0.0)
+    {
+        derived = derived - excess;
     }
     theta[layout.derived()] = derived;
 }
