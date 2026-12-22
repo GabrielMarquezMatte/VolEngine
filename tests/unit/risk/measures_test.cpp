@@ -255,6 +255,29 @@ TEST(RiskParametric, JsuMatchesTheQuantileIntegral)
     }
 }
 
+// The two terms of the closed form grow as the shape and cancel: the tail mean lost about log10(shape) digits, and from
+// 1e16 it was the center. The expected values are the closed form at 700 digits (mpmath).
+TEST(RiskParametric, JsuLargeShapeKeepsItsDigits)
+{
+    struct JsuCase
+    {
+        double skew;
+        double shape;
+        double p;
+        double expected;
+    };
+    for (const JsuCase& item :
+         {JsuCase{0.0, 2e5, 0.025, -2.3378027922290926}, JsuCase{-2.0, 2e5, 0.01, -2.6652142205498045},
+          JsuCase{3e5, 2e5, 0.025, -2.3377924237228866}, JsuCase{0.0, 1e8, 0.025, -2.3378027922014145},
+          JsuCase{1.0, 1e12, 0.001, -3.3670900770639904}, JsuCase{-7.9, 1e16, 0.025, -2.3378027922014144},
+          JsuCase{-7.9, 1e16, 0.996, -0.011894637094163906}, JsuCase{0.0, 1e39, 0.14, -1.5898336436111407},
+          JsuCase{0.0, 1e150, 0.14, -1.5898336436111407}})
+    {
+        const double tail = ve::risk::tail_mean(Dist::Jsu, {.skew = item.skew, .shape = item.shape}, item.p);
+        EXPECT_NEAR(tail, item.expected, 1e-12) << item.skew << " " << item.shape << " " << item.p;
+    }
+}
+
 // exp(710) - 1 overflows, and 0 * inf is NaN: the core reports a NaN measure instead of sorting NaN.
 TEST(RiskEmpirical, NonFinitePortfolioIsNan)
 {

@@ -51,6 +51,25 @@ double log_normal_cdf(double x)
         + std::log1p(-inverse_square + 3.0 * inverse_square * inverse_square);
 }
 
+// From this shape on the two terms of the closed form below agree in too many digits to be subtracted.
+constexpr double kLargeJohnsonShape = 1e4;
+
+// The closed form of johnson_tail_mean at a large shape, with e = 1 / shape and w = skew e. As the center is
+// -scale e^h sinh(w), it is
+//   m_p = scale e^h [sinh(w) (S / (2p) - 1) - cosh(w) D / (2p)],
+// S = Phi(a + e) + Phi(a - e) and D = Phi(a + e) - Phi(a - e), whose series in e around a cancel nothing:
+//   S / 2 - p = -e^2 a phi(a) / 2 and D / 2 = e phi(a) (1 + e^2 (a^2 - 1) / 6), to a relative e^4 a^4 / 120.
+double large_shape_tail_mean(const dist::JohnsonLogDensity<double>& density, double a, double p)
+{
+    const double inverse = 1.0 / density.shape;
+    const double w = density.skew * inverse;
+    const double log_factor = std::log(density.scale) - std::log(density.shape) + 0.5 * inverse * inverse;
+    const double odd = dist::detail::scaled_sinh(log_factor, w) * inverse * a / 2.0;
+    const double even = std::exp(log_factor + dist::detail::log_cosh(w)) * (1.0 + inverse * inverse * (a * a - 1.0) / 6.0);
+    const double normal_density = std::exp(-0.5 * a * a) / std::sqrt(2.0 * std::numbers::pi);
+    return -(odd + even) * normal_density / p;
+}
+
 // The Johnson SU is z = center + scale sinh((Z + skew) / shape), Z standard normal, so with a = Phi^-1(p) and
 // E[e^(bZ); Z <= a] = e^(b^2 / 2) Phi(a - b):
 //   m_p = center + scale / (2p) [e^(skew/shape + h) Phi(a - 1/shape) - e^(-skew/shape + h) Phi(a + 1/shape)],
@@ -59,6 +78,10 @@ double johnson_tail_mean(const dist::ShapeParameters<double>& parameters, double
 {
     const auto density = dist::johnson_log_density(parameters.skew, parameters.shape);
     const double a = dist::quantile(Dist::Norm, {}, p);
+    if (density.shape >= kLargeJohnsonShape)
+    {
+        return large_shape_tail_mean(density, a, p);
+    }
     const double inverse = 1.0 / density.shape;
     const double base = std::log(density.scale) + 0.5 * inverse * inverse - std::log(2.0 * p);
     const double rising = std::exp(base + density.skew * inverse + log_normal_cdf(a - inverse));
