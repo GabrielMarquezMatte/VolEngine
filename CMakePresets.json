@@ -52,6 +52,15 @@
       "cacheVariables": { "VE_SANITIZE": "thread" }
     },
     {
+      "name": "clang-fuzz",
+      "inherits": "gcc-sanitize",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "clang-19",
+        "CMAKE_CXX_COMPILER": "clang++-19",
+        "VE_SANITIZE": "fuzzer"
+      }
+    },
+    {
       "name": "native-release",
       "binaryDir": "${sourceDir}/build/${presetName}",
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
@@ -79,6 +88,7 @@
     { "name": "gcc-bench", "configurePreset": "gcc-bench" },
     { "name": "gcc-asan", "configurePreset": "gcc-asan" },
     { "name": "gcc-tsan", "configurePreset": "gcc-tsan" },
+    { "name": "clang-fuzz", "configurePreset": "clang-fuzz" },
     { "name": "native-release", "configurePreset": "native-release", "configuration": "Release" },
     { "name": "msvc-release", "configurePreset": "msvc-release", "configuration": "Release" },
     { "name": "msvc-profile", "configurePreset": "msvc-profile", "configuration": "Release" }

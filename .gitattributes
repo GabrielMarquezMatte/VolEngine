@@ -1,0 +1,2 @@
+# Fuzzing inputs are raw bytes: a line-ending conversion would change what they test.
+tests/fuzz/corpus/** binary
