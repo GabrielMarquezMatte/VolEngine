@@ -322,6 +322,7 @@ if(VE_BUILD_TESTS)
         endif()
     endfunction()
     ve_add_fuzz_target(flat volengine)
+    ve_add_fuzz_target(univariate volengine)
 
     find_package(Python3 REQUIRED COMPONENTS Interpreter)
     add_test(NAME style
